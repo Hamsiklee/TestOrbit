@@ -1,0 +1,246 @@
+@import 'tailwindcss';
+
+/* 디자인 토큰: 깊은 우주 바탕 + 강조색은 호박색(행성 테두리의 햇빛) 하나만 쓴다. */
+@theme {
+  --color-void: #060912;
+  --color-deck: #0a0f1c;
+  --color-panel: #0d1322;
+  --color-raised: #141b2e;
+  --color-line: rgb(170 190 235 / 0.11);
+  --color-line-strong: rgb(170 190 235 / 0.2);
+  --color-ink: #e4e8f1;
+  --color-ink-2: #b4bccd;
+  --color-mute: #8c95ab;
+  --color-sun: #f2b35e;
+  --color-sun-deep: #d9963f;
+  --color-pass: #4fd1a5;
+  --color-fail: #ff7a70;
+
+  --font-sans: 'IBM Plex Sans KR', system-ui, 'Malgun Gothic', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'IBM Plex Sans KR', ui-monospace, Consolas, monospace;
+}
+
+html,
+body {
+  background: var(--color-void);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all; /* 한국어 어절 단위 줄바꿈 */
+}
+
+::selection {
+  background: rgb(242 179 94 / 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sun);
+  outline-offset: 2px;
+}
+
+/* 별빛 배경: 반복되는 작은 점 두 겹. 한 겹만 아주 느리게 반짝인다. */
+.starfield,
+.starfield::after {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.starfield {
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, rgb(228 232 241 / 0.5), transparent),
+    radial-gradient(1px 1px at 140px 90px, rgb(228 232 241 / 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 260px 200px, rgb(242 179 94 / 0.45), transparent),
+    radial-gradient(1px 1px at 330px 40px, rgb(228 232 241 / 0.3), transparent);
+  background-size: 380px 260px;
+}
+.starfield::after {
+  content: '';
+  background-image:
+    radial-gradient(1px 1px at 70px 160px, rgb(228 232 241 / 0.55), transparent),
+    radial-gradient(1px 1px at 300px 120px, rgb(180 200 255 / 0.4), transparent);
+  background-size: 420px 300px;
+  animation: twinkle 7s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* AI가 클릭하는 지점: 궤도처럼 퍼지는 링 */
+.click-ring::before,
+.click-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--color-sun);
+  animation: orbit-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.click-ring::after {
+  animation-delay: 0.8s;
+}
+@keyframes orbit-pulse {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.rec-dot {
+  animation: rec-blink 1.2s steps(2, jump-none) infinite;
+}
+@keyframes rec-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.frame-in {
+  animation: frame-in 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes frame-in {
+  from {
+    opacity: 0.4;
+  }
+}
+
+/* 움직임 줄이기 설정이면 장식 애니메이션을 모두 멈추고 최종 상태만 보여준다. */
+@media (prefers-reduced-motion: reduce) {
+  .starfield::after,
+  .rec-dot,
+  .frame-in {
+    animation: none;
+  }
+  .click-ring::before {
+    animation: none;
+    transform: scale(1);
+  }
+  .click-ring::after {
+    display: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 소개 페이지 (Landing) ---------- */
+.landing {
+  --gut: 80px;
+  --nav-h: 80px;
+}
+@media (max-width: 1023px) {
+  .landing {
+    --gut: 24px;
+  }
+}
+.landing .wrap {
+  position: relative;
+  z-index: 1;
+  width: min(100% - 2 * var(--gut), 1280px);
+  margin-inline: auto;
+}
+.lp-nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: var(--nav-h);
+}
+/* 섹션 하나가 정확히 화면 하나 */
+.lp-section,
+.landing .closing {
+  position: relative;
+  overflow: hidden;
+  height: calc(var(--h, 1) * 100svh);
+  min-height: 640px;
+  padding: calc(var(--nav-h) + 24px) 0 64px;
+}
+.lp-section > .wrap,
+.landing .closing > .wrap {
+  height: 100%;
+}
+.lp-section + .lp-section,
+.landing .closing {
+  border-top: 1px solid var(--color-line);
+}
+/* 좁은 화면에서는 내용이 길어지므로 높이를 고정하지 않고 늘어나게 한다 */
+@media (max-width: 1023px) {
+  .lp-section,
+  .landing .closing {
+    height: auto;
+    min-height: 100svh;
+  }
+}
+.lp-section .starfield,
+.landing .closing .starfield {
+  position: absolute;
+  z-index: 0;
+}
+.landing .closing .starfield {
+  opacity: 0.7;
+}
+.lp-link {
+  height: 44px;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0 14px;
+  font-size: 15px;
+  color: var(--color-ink-2);
+  transition: color 0.2s;
+}
+.lp-link:hover {
+  color: var(--color-ink);
+}
+.skip-link {
+  position: absolute;
+  left: 0;
+  top: -60px;
+  z-index: 30;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  color: var(--color-void);
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.skip-link:focus-visible {
+  top: 18px;
+}
+
+/* 히어로는 로드 때 한 번만 올라온다 */
+.enter {
+  animation: enter 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.enter-late {
+  animation-delay: 0.15s;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
+  }
+}
+
+/* 브라우저 기본 스크롤바 대신 팔레트에 맞춘 얇은 스크롤바 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(170 190 235 / 0.22) transparent;
+}
