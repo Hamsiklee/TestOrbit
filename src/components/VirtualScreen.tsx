@@ -1,0 +1,136 @@
+// 원격 브라우저 창처럼 보이는 "가상 화면".
+// 지금은 모의 쇼핑몰 페이지를 직접 그린다. 실제 앱에서는 Playwright가 보내는 화면 프레임(이미지)으로 바꾼다.
+import type { ReactNode } from 'react'
+import type { FrameId } from '../types'
+import { ScaledFrame } from './ui'
+
+export const SCREEN_W = 1000
+export const SCREEN_H = 625
+
+interface Props {
+  url: string
+  frame: FrameId
+  /** 클릭 표시를 그릴 논리 좌표. 없으면 표시하지 않음 */
+  click?: { x: number; y: number }
+  /** 화면 위에 겹칠 배지 등 (REC 표시) */
+  overlay?: ReactNode
+}
+
+export function VirtualScreen({ url, frame, click, overlay }: Props) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[0_24px_60px_rgb(0_0_0/0.45)]">
+      <div className="flex h-10 items-center gap-3 border-b border-line px-3">
+        <div className="flex gap-1.5" aria-hidden="true">
+          <span className="size-2.5 rounded-full bg-ink/15" />
+          <span className="size-2.5 rounded-full bg-ink/15" />
+          <span className="size-2.5 rounded-full bg-ink/15" />
+        </div>
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-void/70 px-3 text-[13px] text-ink-2">
+          <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 text-mute" aria-hidden="true">
+            <path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+          </svg>
+          <span className="truncate font-mono text-[12px]">{url}</span>
+        </div>
+      </div>
+      <div className="relative">
+        <ScaledFrame width={SCREEN_W} height={SCREEN_H}>
+          <div key={frame} className="frame-in absolute inset-0">
+            <MockStorePage frame={frame} />
+          </div>
+          {click && (
+            <div
+              key={`${click.x}-${click.y}`}
+              className="click-ring absolute size-14"
+              style={{ left: click.x - 28, top: click.y - 28 }}
+              aria-hidden="true"
+            >
+              <span className="absolute inset-[22px] rounded-full bg-sun shadow-[0_0_14px_var(--color-sun)]" />
+            </div>
+          )}
+        </ScaledFrame>
+        {overlay}
+      </div>
+    </div>
+  )
+}
+
+const products = [
+  { name: '린넨 셔츠', price: '39,900원', tone: '#d9cdb8' },
+  { name: '코튼 니트', price: '45,900원', tone: '#b9c6cf' },
+  { name: '와이드 슬랙스', price: '42,900원', tone: '#c9c2d0' },
+  { name: '데님 재킷', price: '69,900원', tone: '#aebdcf' },
+]
+
+function Shirt({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 100 100" className="size-1/2" aria-hidden="true">
+      <path d="M35 18 20 26 10 44l13 7 6-9v42h42V42l6 9 13-7-10-18-15-8c-2 6-8 10-15 10s-13-4-15-10Z" fill={color} />
+    </svg>
+  )
+}
+
+/** 1000×625 좌표에 맞춰 그린 모의 쇼핑몰. 좌표는 mocks/data.ts의 click 값과 맞물린다. */
+function MockStorePage({ frame }: { frame: FrameId }) {
+  const cartCount = 0 // 데모 시나리오의 버그: 담아도 0에서 바뀌지 않는다
+  return (
+    <div className="absolute inset-0 bg-[#f6f5f2] font-sans text-[#22252b]">
+      <header className="absolute inset-x-0 top-0 flex h-16 items-center border-b border-[#e3e1dc] bg-white px-10">
+        <span className="text-[19px] font-semibold tracking-[-0.02em]">샘플 스토어</span>
+        <span className="ml-10 flex h-9 w-[360px] items-center rounded-full bg-[#f0efeb] px-4 text-[13px] text-[#5f636a]">검색어를 입력하세요</span>
+        <span className="ml-auto flex gap-6 text-[14px] text-[#555a62]">
+          <span>로그인</span>
+          <span className="relative">
+            장바구니
+            <span className="absolute -top-2 -right-4 flex size-5 items-center justify-center rounded-full bg-[#22252b] text-[11px] text-white">{cartCount}</span>
+          </span>
+        </span>
+      </header>
+
+      {frame === 'home' ? (
+        <>
+          <div className="absolute top-[84px] left-10 text-[15px] font-medium">이번 주 신상품</div>
+          {products.map((p, i) => (
+            <div key={p.name} className="absolute top-[120px] w-[215px]" style={{ left: 40 + i * 235 }}>
+              <div className="flex h-[260px] items-center justify-center rounded-lg bg-white">
+                <Shirt color={p.tone} />
+              </div>
+              <div className="mt-3 text-[15px]">{p.name}</div>
+              <div className="mt-1 text-[14px] font-semibold">{p.price}</div>
+            </div>
+          ))}
+        </>
+      ) : (
+        <>
+          <div className="absolute top-[100px] left-10 flex h-[480px] w-[440px] items-center justify-center rounded-lg bg-white">
+            <Shirt color={products[0].tone} />
+          </div>
+          <div className="absolute top-[104px] left-[540px] w-[420px]">
+            <div className="text-[28px] font-semibold tracking-[-0.02em]">린넨 셔츠</div>
+            <div className="mt-2 text-[20px] font-semibold">39,900원</div>
+            <div className="mt-[46px] text-[14px] text-[#555a62]">사이즈</div>
+          </div>
+          {['S', 'M', 'L', 'XL'].map((s, i) => {
+            const picked = s === 'M' && frame !== 'detail'
+            return (
+              <div
+                key={s}
+                className={`absolute top-[260px] flex h-11 w-[60px] items-center justify-center rounded-md border text-[15px] ${picked ? 'border-[#22252b] bg-[#22252b] text-white' : 'border-[#cfcdc7] bg-white'}`}
+                style={{ left: 540 + i * 72 }}
+              >
+                {s}
+              </div>
+            )
+          })}
+          <div className="absolute top-[340px] left-[540px] flex h-14 w-[420px] items-center justify-center rounded-md bg-[#22252b] text-[16px] font-medium text-white">
+            장바구니 담기
+          </div>
+          {frame === 'added' && (
+            <div className="absolute top-[412px] left-[540px] flex h-12 w-[420px] items-center justify-center rounded-md border border-[#9fd3b8] bg-[#e8f6ee] text-[15px] text-[#1d5a3c]">
+              장바구니에 담았습니다
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

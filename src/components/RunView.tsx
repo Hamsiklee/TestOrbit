@@ -1,0 +1,120 @@
+// 실행 화면의 본체: 왼쪽 단계 목록, 오른쪽 가상 화면, 아래 로그.
+// 앱의 실행 화면과 소개 페이지 히어로가 같은 컴포넌트를 쓴다.
+import { useEffect, useRef } from 'react'
+import { activeStepAt, formatClock, stepStatusAt, totalSec } from '../lib/timeline'
+import type { LogLine, RunDetail, TestStep } from '../types'
+import { StatusBadge } from './ui'
+import { VirtualScreen } from './VirtualScreen'
+
+export function RunView({ run, t }: { run: RunDetail; t: number }) {
+  const active = activeStepAt(run.steps, t)
+  const activeRunning = stepStatusAt(active, t) === 'running'
+  const finished = t >= totalSec(run.steps)
+
+  return (
+    <div className="grid min-h-0 grid-cols-[minmax(240px,300px)_1fr] gap-4">
+      <StepList steps={run.steps} t={t} />
+      <div className="flex min-w-0 flex-col gap-3">
+        <VirtualScreen
+          url={run.url}
+          frame={active.frame}
+          click={activeRunning ? active.click : undefined}
+          overlay={
+            <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-full bg-void/85 px-3 py-1.5 text-[13px] font-medium text-ink">
+              {finished ? (
+                <span className="text-mute">녹화 끝</span>
+              ) : (
+                <>
+                  <span className="rec-dot size-2 rounded-full bg-fail" aria-hidden="true" />
+                  REC
+                </>
+              )}
+              <span className="font-mono text-[12px] text-ink-2 tabular-nums">{formatClock(t)}</span>
+            </div>
+          }
+        />
+        <LogPanel logs={run.logs} t={t} />
+      </div>
+    </div>
+  )
+}
+
+export function StepList({ steps, t, onSelect, selectedId }: { steps: TestStep[]; t: number; onSelect?: (s: TestStep) => void; selectedId?: string }) {
+  return (
+    <ol className="flex min-h-0 flex-col gap-1.5" aria-label="테스트 단계">
+      {steps.map((s, i) => {
+        const status = stepStatusAt(s, t)
+        const highlight = status === 'running' || s.id === selectedId
+        const body = (
+          <>
+            <span className="w-5 pt-0.5 text-right font-mono text-[12px] text-mute tabular-nums">{i + 1}</span>
+            <span className="min-w-0 flex-1">
+              <span className={`block text-[14px] leading-snug ${status === 'pending' ? 'text-ink-2' : 'text-ink'}`}>{s.title}</span>
+              <span className="mt-0.5 block font-mono text-[11.5px] text-mute tabular-nums">{formatClock(s.startSec)}</span>
+            </span>
+            <StatusBadge status={status} />
+          </>
+        )
+        const cls = `flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-200 ${
+          highlight ? 'border-sun/40 bg-sun/[0.06]' : 'border-transparent'
+        }`
+        return (
+          <li key={s.id}>
+            {onSelect ? (
+              <button type="button" onClick={() => onSelect(s)} className={`${cls} hover:bg-raised`} aria-label={`${i + 1}단계 ${s.title}, ${formatClock(s.startSec)}로 이동`}>
+                {body}
+              </button>
+            ) : (
+              <div className={cls}>{body}</div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+const levelColor: Record<LogLine['level'], string> = { info: 'text-ink-2', action: 'text-ink', error: 'text-fail' }
+
+function LogPanel({ logs, t }: { logs: LogLine[]; t: number }) {
+  const visible = logs.filter((l) => l.atSec <= t)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (el) el.scrollTop = el.scrollHeight // 새 줄이 오면 맨 아래로
+  }, [visible.length])
+
+  return (
+    <div ref={ref} className="h-[132px] overflow-y-auto rounded-xl border border-line bg-deck px-4 py-3" aria-label="실시간 로그" role="log">
+      {visible.length === 0 && <div className="text-[13px] text-mute">브라우저를 준비하고 있습니다.</div>}
+      {visible.map((l) => (
+        <div key={l.atSec} className="flex gap-3 font-mono text-[12px] leading-[1.7]">
+          <span className="shrink-0 text-mute tabular-nums">{formatClock(l.atSec)}</span>
+          <span className={levelColor[l.level]}>{l.text}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** 단계별 상태를 한 줄 막대로 보여 주는 진행 표시 */
+export function StepProgress({ steps, t }: { steps: TestStep[]; t: number }) {
+  const done = steps.filter((s) => {
+    const st = stepStatusAt(s, t)
+    return st === 'passed' || st === 'failed'
+  }).length
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex gap-1" aria-hidden="true">
+        {steps.map((s) => {
+          const st = stepStatusAt(s, t)
+          const color = { pending: 'bg-ink/12', running: 'bg-sun', passed: 'bg-pass', failed: 'bg-fail' }[st]
+          return <span key={s.id} className={`h-1.5 w-6 rounded-full transition-colors duration-200 ${color}`} />
+        })}
+      </div>
+      <span className="text-[13px] whitespace-nowrap text-ink-2 tabular-nums">
+        {done} / {steps.length} 단계
+      </span>
+    </div>
+  )
+}
