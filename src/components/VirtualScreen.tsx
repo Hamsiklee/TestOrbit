@@ -1,5 +1,5 @@
 // 원격 브라우저 창처럼 보이는 "가상 화면".
-// 지금은 모의 쇼핑몰 페이지를 직접 그린다. 실제 앱에서는 Playwright가 보내는 화면 프레임(이미지)으로 바꾼다.
+// 실제 실행은 Ego가 보낸 화면 이미지(image)를, 소개 페이지는 직접 그린 모의 쇼핑몰(frame)을 보여 준다.
 import type { ReactNode } from 'react'
 import type { FrameId } from '../types'
 import { ScaledFrame } from './ui'
@@ -9,14 +9,17 @@ export const SCREEN_H = 625
 
 interface Props {
   url: string
-  frame: FrameId
+  /** 소개 페이지의 모의 화면 */
+  frame?: FrameId
+  /** 실제 화면 이미지 주소 (Ego 녹화 프레임이나 단계 스크린샷) */
+  image?: string
   /** 클릭 표시를 그릴 논리 좌표. 없으면 표시하지 않음 */
   click?: { x: number; y: number }
   /** 화면 위에 겹칠 배지 등 (REC 표시) */
   overlay?: ReactNode
 }
 
-export function VirtualScreen({ url, frame, click, overlay }: Props) {
+export function VirtualScreen({ url, frame, image, click, overlay }: Props) {
   return (
     <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[0_24px_60px_rgb(0_0_0/0.45)]">
       <div className="flex h-10 items-center gap-3 border-b border-line px-3">
@@ -34,9 +37,15 @@ export function VirtualScreen({ url, frame, click, overlay }: Props) {
       </div>
       <div className="relative">
         <ScaledFrame width={SCREEN_W} height={SCREEN_H}>
-          <div key={frame} className="frame-in absolute inset-0">
-            <MockStorePage frame={frame} />
-          </div>
+          {image ? (
+            <img src={image} alt="" className="absolute inset-0 size-full object-cover object-top" />
+          ) : frame ? (
+            <div key={frame} className="frame-in absolute inset-0">
+              <MockStorePage frame={frame} />
+            </div>
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center text-[22px] text-mute">브라우저 화면을 기다리고 있습니다.</div>
+          )}
           {click && (
             <div
               key={`${click.x}-${click.y}`}

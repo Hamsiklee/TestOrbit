@@ -1,8 +1,8 @@
-// 모든 모의 데이터는 이 파일 한 곳에만 둔다.
-// 백엔드가 생기면 아래 export(함수·상수)를 실제 API 호출로 바꾸면 된다.
-import type { RunDetail, RunSummary, TestStep } from '../types'
+// 소개 페이지(Landing)의 데모 실행에 쓰는 모의 데이터. 앱 화면은 로컬 서버의 실제 데이터를 쓴다.
+import type { RunDetail, TestStep } from '../types'
 
-export const exampleUrl = 'https://www.elandmall.co.kr'
+/** 새 테스트의 기본 주소: eland-mall 로컬 화면 */
+export const exampleUrl = 'http://localhost:5173'
 export const examplePrompt =
   '상품 상세 페이지에서 사이즈를 고른 뒤 장바구니에 담고, 장바구니 아이콘의 수량이 1로 바뀌는지 확인해 줘.'
 
@@ -21,15 +21,14 @@ export const demoRun: RunDetail = {
   id: 'run-0142',
   title: '사이즈 선택 후 장바구니 담기',
   url: exampleUrl,
-  browser: 'chrome',
   status: 'failed',
   startedAt: '2026-12-14T16:42:00+09:00',
   durationSec: 24,
   stepCount: demoSteps.length,
   steps: demoSteps,
   logs: [
-    { atSec: 0, level: 'info', text: 'Chrome 실행 (headed, 1280×800)' },
-    { atSec: 0.4, level: 'action', text: 'goto https://www.elandmall.co.kr' },
+    { atSec: 0, level: 'info', text: 'Ego 브라우저 작업 공간 열기' },
+    { atSec: 0.4, level: 'action', text: 'goto http://localhost:5173' },
     { atSec: 2.6, level: 'info', text: '페이지 로드 완료 (DOMContentLoaded 1.9초)' },
     { atSec: 3.2, level: 'action', text: "click getByRole('link', { name: '린넨 셔츠' })" },
     { atSec: 6.1, level: 'info', text: '상세 페이지로 이동함' },
@@ -55,38 +54,3 @@ export const demoRun: RunDetail = {
 
 /** "AI가 만든 테스트 단계" 미리보기 (실행 전 검토용) */
 export const draftSteps = demoSteps.map(({ id, title, action }) => ({ id, title, action }))
-
-/** 실행 기록 목록 */
-export const runs: RunSummary[] = [
-  demoRun,
-  { id: 'run-0141', title: '로그인 후 마이페이지 이동', url: 'https://www.elandmall.co.kr', browser: 'chrome', status: 'passed', startedAt: '2026-12-14T11:05:00+09:00', durationSec: 18, stepCount: 5 },
-  { id: 'run-0140', title: '검색어 입력 후 결과 정렬', url: 'https://www.elandmall.co.kr', browser: 'edge', status: 'passed', startedAt: '2026-12-13T17:20:00+09:00', durationSec: 21, stepCount: 6 },
-  { id: 'run-0139', title: '쿠폰 적용 후 결제 금액 확인', url: 'https://shop.example.com', browser: 'chrome', status: 'failed', startedAt: '2026-12-13T10:48:00+09:00', durationSec: 32, stepCount: 8 },
-  { id: 'run-0138', title: '회원가입 필수 항목 검증', url: 'https://shop.example.com/join', browser: 'edge', status: 'passed', startedAt: '2026-12-12T15:30:00+09:00', durationSec: 27, stepCount: 7 },
-  { id: 'run-0137', title: '모바일 메뉴 펼치기', url: 'https://www.elandmall.co.kr', browser: 'chrome', status: 'passed', startedAt: '2026-12-11T09:12:00+09:00', durationSec: 9, stepCount: 3 },
-  { id: 'run-0136', title: '위시리스트 추가와 삭제', url: 'https://www.elandmall.co.kr', browser: 'chrome', status: 'failed', startedAt: '2026-12-10T19:02:00+09:00', durationSec: 15, stepCount: 4 },
-]
-
-/**
- * 실행 상세 가져오기. 지금은 모든 기록이 데모 실행의 단계와 녹화를 빌려 쓴다.
- * shortcut: 성공한 기록도 같은 7단계를 보여 준다. 백엔드가 생기면 실제 기록으로 바꾼다.
- */
-export function getRunDetail(id: string): RunDetail | undefined {
-  const summary = runs.find((r) => r.id === id)
-  if (!summary) return undefined
-  if (summary.status === 'failed') return { ...demoRun, ...summary, stepCount: demoRun.stepCount, durationSec: demoRun.durationSec }
-  return {
-    ...demoRun,
-    ...summary,
-    stepCount: demoRun.stepCount,
-    durationSec: demoRun.durationSec,
-    steps: demoRun.steps.map((s) => ({ ...s, result: 'passed' })),
-    logs: demoRun.logs.map((l) => (l.level === 'error' ? { atSec: l.atSec, level: 'info', text: "expect cart-count toHaveText '1' → 통과" } : l)),
-    failure: undefined,
-  }
-}
-
-/** AI 단계 생성 흉내: 잠깐 기다린 뒤 미리 정해 둔 단계를 돌려준다. */
-export function generateSteps(): Promise<typeof draftSteps> {
-  return new Promise((resolve) => setTimeout(() => resolve(draftSteps), 900))
-}

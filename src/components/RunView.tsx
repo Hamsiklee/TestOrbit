@@ -1,15 +1,17 @@
 // 실행 화면의 본체: 왼쪽 단계 목록, 오른쪽 가상 화면, 아래 로그.
 // 앱의 실행 화면과 소개 페이지 히어로가 같은 컴포넌트를 쓴다.
 import { useEffect, useRef } from 'react'
-import { activeStepAt, formatClock, stepStatusAt, totalSec } from '../lib/timeline'
+import { runFileUrl } from '../lib/api'
+import { activeStepAt, formatClock, frameAt, stepStatusAt, totalSec } from '../lib/timeline'
 import type { LogLine, RunDetail, TestStep } from '../types'
 import { StatusBadge } from './ui'
 import { VirtualScreen } from './VirtualScreen'
 
-export function RunView({ run, t }: { run: RunDetail; t: number }) {
+/** finished: 실행이 끝났는지. 정하지 않으면 모의 재생처럼 마지막 단계 끝 시각으로 판단한다 */
+export function RunView({ run, t, finished = t >= totalSec(run.steps) }: { run: RunDetail; t: number; finished?: boolean }) {
   const active = activeStepAt(run.steps, t)
   const activeRunning = stepStatusAt(active, t) === 'running'
-  const finished = t >= totalSec(run.steps)
+  const frame = frameAt(run.frames, t)
 
   return (
     <div className="grid min-h-0 grid-cols-[minmax(240px,300px)_1fr] gap-4">
@@ -18,6 +20,7 @@ export function RunView({ run, t }: { run: RunDetail; t: number }) {
         <VirtualScreen
           url={run.url}
           frame={active.frame}
+          image={frame && runFileUrl(run.id, 'frames', frame.file)}
           click={activeRunning ? active.click : undefined}
           overlay={
             <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-full bg-void/85 px-3 py-1.5 text-[13px] font-medium text-ink">
@@ -50,7 +53,7 @@ export function StepList({ steps, t, onSelect, selectedId }: { steps: TestStep[]
             <span className="w-5 pt-0.5 text-right font-mono text-[12px] text-mute tabular-nums">{i + 1}</span>
             <span className="min-w-0 flex-1">
               <span className={`block text-[14px] leading-snug ${status === 'pending' ? 'text-ink-2' : 'text-ink'}`}>{s.title}</span>
-              <span className="mt-0.5 block font-mono text-[11.5px] text-mute tabular-nums">{formatClock(s.startSec)}</span>
+              <span className="mt-0.5 block font-mono text-[11.5px] text-mute tabular-nums">{s.startSec === undefined ? '--:--' : formatClock(s.startSec)}</span>
             </span>
             <StatusBadge status={status} />
           </>
@@ -61,7 +64,7 @@ export function StepList({ steps, t, onSelect, selectedId }: { steps: TestStep[]
         return (
           <li key={s.id}>
             {onSelect ? (
-              <button type="button" onClick={() => onSelect(s)} className={`${cls} hover:bg-raised`} aria-label={`${i + 1}단계 ${s.title}, ${formatClock(s.startSec)}로 이동`}>
+              <button type="button" onClick={() => onSelect(s)} className={`${cls} hover:bg-raised`} aria-label={`${i + 1}단계 ${s.title}, ${formatClock(s.startSec ?? 0)}로 이동`}>
                 {body}
               </button>
             ) : (
@@ -87,8 +90,8 @@ function LogPanel({ logs, t }: { logs: LogLine[]; t: number }) {
   return (
     <div ref={ref} className="h-[132px] overflow-y-auto rounded-xl border border-line bg-deck px-4 py-3" aria-label="실시간 로그" role="log">
       {visible.length === 0 && <div className="text-[13px] text-mute">브라우저를 준비하고 있습니다.</div>}
-      {visible.map((l) => (
-        <div key={l.atSec} className="flex gap-3 font-mono text-[12px] leading-[1.7]">
+      {visible.map((l, i) => (
+        <div key={i} className="flex gap-3 font-mono text-[12px] leading-[1.7]">
           <span className="shrink-0 text-mute tabular-nums">{formatClock(l.atSec)}</span>
           <span className={levelColor[l.level]}>{l.text}</span>
         </div>

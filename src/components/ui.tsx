@@ -36,27 +36,6 @@ export function StatusDot({ status }: { status: StepStatus }) {
   return <span className={`inline-block size-2 shrink-0 rounded-full ${color}`} aria-hidden="true" />
 }
 
-export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <div className="flex items-start justify-between gap-6">
-      <div>
-        <div className="text-[15px] text-ink">{label}</div>
-        {hint && <div className="mt-0.5 text-[13px] text-mute">{hint}</div>}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-200 ${checked ? 'border-sun bg-sun' : 'border-line-strong bg-raised'}`}
-      >
-        <span className={`absolute top-0.5 size-[18px] rounded-full transition-[left] duration-200 ${checked ? 'left-[22px] bg-void' : 'left-0.5 bg-ink-2'}`} />
-      </button>
-    </div>
-  )
-}
-
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`rounded-2xl border border-line bg-panel ${className}`}>{children}</section>
 }

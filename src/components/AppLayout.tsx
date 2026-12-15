@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router'
+import { api, type ServerStatus } from '../lib/api'
 import { Logo } from './ui'
 
 const icons = {
@@ -22,6 +24,10 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const matches = useMatches()
   const title = (matches.at(-1)?.handle as { title?: string } | undefined)?.title ?? ''
+  const [status, setStatus] = useState<ServerStatus>(null)
+  useEffect(() => {
+    api<Exclude<ServerStatus, 'offline' | null>>('/status').then(setStatus, () => setStatus('offline'))
+  }, [])
 
   return (
     <div className="relative flex h-screen min-w-[1000px] overflow-hidden">
@@ -53,7 +59,7 @@ export function AppLayout() {
           })}
         </nav>
         <p className="mt-auto px-3 text-[12.5px] leading-relaxed text-mute">
-          지금은 모의 데이터로 동작합니다. 실제 브라우저 실행은 백엔드 연결 후 가능합니다.
+          실행 기록(녹화와 스크린샷)은 이 PC의 data 폴더에만 저장됩니다.
         </p>
       </aside>
 
@@ -61,10 +67,21 @@ export function AppLayout() {
         <header className="flex h-14 shrink-0 items-center border-b border-line px-8">
           <h1 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h1>
         </header>
+        {status === 'offline' && (
+          <p role="alert" className="border-b border-fail/40 bg-fail/10 px-8 py-3 text-[14px] text-ink">
+            로컬 서버에 연결하지 못했습니다. 터미널에서 <code className="font-mono text-[13px]">npm run server</code>를 실행한 뒤 이 화면을 새로 고치세요.
+          </p>
+        )}
+        {status && status !== 'offline' && !status.ego && (
+          <p role="alert" className="border-b border-sun/40 bg-sun/10 px-8 py-3 text-[14px] text-ink">
+            Ego 브라우저가 설치되어 있지 않아 테스트를 실행할 수 없습니다. Ego 브라우저(ego lite)를 설치하고 <code className="font-mono text-[13px]">ego-browser --version</code>이 동작하는지 확인한 뒤 서버를 다시 시작하세요.
+          </p>
+        )}
         <main className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-          <Outlet />
+          <Outlet context={status} />
         </main>
       </div>
     </div>
   )
 }
+

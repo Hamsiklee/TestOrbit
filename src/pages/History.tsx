@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { StatusBadge } from '../components/ui'
 import { formatClock } from '../lib/timeline'
-import { runs } from '../mocks/data'
-import type { RunStatus } from '../types'
+import { api } from '../lib/api'
+import type { RunStatus, RunSummary } from '../types'
 
-const filters: { id: RunStatus | 'all'; label: string }[] = [
+const filters: { id: Exclude<RunStatus, 'running'> | 'all'; label: string }[] = [
   { id: 'all', label: '전체' },
   { id: 'passed', label: '성공' },
   { id: 'failed', label: '실패' },
@@ -16,6 +16,13 @@ const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric'
 export function History() {
   const navigate = useNavigate()
   const [filter, setFilter] = useState<RunStatus | 'all'>('all')
+  const [runs, setRuns] = useState<RunSummary[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    api<RunSummary[]>('/runs').then(setRuns, (e: Error) => setError(e.message))
+  }, [])
+  if (!runs) return <p className="text-[14px] text-mute">{error ?? '실행 기록을 불러오는 중입니다.'}</p>
+
   const shown = runs.filter((r) => filter === 'all' || r.status === filter)
 
   return (
@@ -53,12 +60,12 @@ export function History() {
             {shown.map((r) => (
               <tr
                 key={r.id}
-                onClick={() => navigate(`/app/runs/${r.id}/result`)}
+                onClick={() => navigate(`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`)}
                 className="cursor-pointer border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/70"
               >
                 <td className="px-5 py-3.5">
                   {/* 키보드 사용자는 제목 링크로 연다 */}
-                  <a href={`#/app/runs/${r.id}/result`} className="block text-ink" onClick={(e) => e.stopPropagation()}>
+                  <a href={`#/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`} className="block text-ink" onClick={(e) => e.stopPropagation()}>
                     {r.title}
                   </a>
                   <span className="mt-0.5 block font-mono text-[12px] text-mute">{r.url}</span>
@@ -66,7 +73,7 @@ export function History() {
                 <td className="px-3 py-3.5">
                   <StatusBadge status={r.status} />
                 </td>
-                <td className="px-3 py-3.5 text-ink-2">{r.browser === 'chrome' ? 'Chrome' : 'Edge'}</td>
+                <td className="px-3 py-3.5 text-ink-2">Ego</td>
                 <td className="px-3 py-3.5 text-ink-2 tabular-nums">{r.stepCount}</td>
                 <td className="px-3 py-3.5 font-mono text-[13px] text-ink-2 tabular-nums">{formatClock(r.durationSec)}</td>
                 <td className="px-5 py-3.5 text-ink-2 tabular-nums">{dateFmt.format(new Date(r.startedAt))}</td>
@@ -74,7 +81,9 @@ export function History() {
             ))}
           </tbody>
         </table>
-        {shown.length === 0 && <p className="px-5 py-10 text-center text-[14px] text-mute">이 조건에 맞는 실행 기록이 없습니다.</p>}
+        {shown.length === 0 && (
+          <p className="px-5 py-10 text-center text-[14px] text-mute">{runs.length === 0 ? '아직 실행 기록이 없습니다. 새 테스트를 만들어 실행해 보세요.' : '이 조건에 맞는 실행 기록이 없습니다.'}</p>
+        )}
       </div>
     </div>
   )

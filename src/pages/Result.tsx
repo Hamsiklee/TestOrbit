@@ -1,33 +1,37 @@
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { StepList } from '../components/RunView'
 import { btn } from '../components/styles'
 import { Panel } from '../components/ui'
-import { useToast } from '../lib/useToast'
 import { VirtualScreen } from '../components/VirtualScreen'
-import { activeStepAt, formatClock, totalSec } from '../lib/timeline'
+import { api, runFileUrl } from '../lib/api'
+import { activeStepAt, formatClock, frameAt } from '../lib/timeline'
 import { usePlayback } from '../lib/usePlayback'
-import { getRunDetail } from '../mocks/data'
 import type { RunDetail } from '../types'
 import { RunNotFound } from './LiveRun'
 
 export function Result() {
-  const run = getRunDetail(useParams().id ?? '')
-  if (!run) return <RunNotFound />
+  const id = useParams().id ?? ''
+  const [run, setRun] = useState<RunDetail | null | 'missing'>(null)
+  useEffect(() => {
+    api<RunDetail>(`/runs/${id}`).then(setRun, () => setRun('missing'))
+  }, [id])
+  if (run === 'missing') return <RunNotFound />
+  if (!run) return <p className="text-[14px] text-mute">실행 기록을 불러오는 중입니다.</p>
   return <ResultBody key={run.id} run={run} />
 }
 
 function ResultBody({ run }: { run: RunDetail }) {
   const navigate = useNavigate()
-  const { show, toast } = useToast()
-  const total = totalSec(run.steps)
+  const total = run.durationSec
   const player = usePlayback(total)
   const current = activeStepAt(run.steps, player.t)
+  const frame = frameAt(run.frames, player.t)
   const failedStep = run.failure && run.steps.find((s) => s.id === run.failure!.stepId)
   const passed = run.status === 'passed'
 
   return (
     <div className="flex flex-col gap-5">
-      {toast}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <span
@@ -48,13 +52,8 @@ function ResultBody({ run }: { run: RunDetail }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={btn.secondary} onClick={() => show('Trace 열기는 백엔드 연결 후 동작합니다. (모의)')}>
-            Trace 열기
-          </button>
-          <button type="button" className={btn.secondary} onClick={() => show('영상 저장은 백엔드 연결 후 동작합니다. (모의)')}>
-            영상 저장
-          </button>
-          <button type="button" className={btn.primary} onClick={() => navigate(`/app/runs/${run.id}/live`)}>
+          {/* 같은 단계를 새 테스트 화면에 채워 검토한 뒤 다시 실행한다 */}
+          <button type="button" className={btn.primary} onClick={() => navigate('/app/new', { state: { rerun: run.id } })}>
             다시 실행
           </button>
         </div>
@@ -66,8 +65,9 @@ function ResultBody({ run }: { run: RunDetail }) {
           <VirtualScreen
             url={run.url}
             frame={current.frame}
-            click={current.click && player.t < current.startSec + current.durationSec ? current.click : undefined}
-            overlay={<span className="absolute bottom-3 left-3 rounded-full bg-void/85 px-3 py-1 text-[12px] text-ink-2">녹화 재생 (모의)</span>}
+            image={frame && runFileUrl(run.id, 'frames', frame.file)}
+            click={current.click && player.t < (current.startSec ?? 0) + (current.durationSec ?? 0) ? current.click : undefined}
+            overlay={<span className="absolute bottom-3 left-3 rounded-full bg-void/85 px-3 py-1 text-[12px] text-ink-2">녹화 재생</span>}
           />
           <div className="mt-3 flex items-center gap-3">
             <button type="button" onClick={player.toggle} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-void transition-transform duration-150 active:scale-95" aria-label={player.playing ? '일시정지' : '재생'}>
@@ -89,7 +89,7 @@ function ResultBody({ run }: { run: RunDetail }) {
               {/* 단계 시작 지점 표시 */}
               <div className="pointer-events-none absolute inset-x-[8px] -bottom-1.5 h-1.5" aria-hidden="true">
                 {run.steps.map((s) => (
-                  <span key={s.id} className={`absolute h-1.5 w-px ${s.result === 'failed' ? 'bg-fail' : 'bg-mute'}`} style={{ left: `${(s.startSec / total) * 100}%` }} />
+                  <span key={s.id} className={`absolute h-1.5 w-px ${s.result === 'failed' ? 'bg-fail' : 'bg-mute'}`} style={{ left: `${((s.startSec ?? 0) / (total || 1)) * 100}%` }} />
                 ))}
               </div>
             </div>
@@ -102,7 +102,7 @@ function ResultBody({ run }: { run: RunDetail }) {
         <Panel className="p-4">
           <h3 className="mb-1 text-[15px] font-semibold">단계 타임라인</h3>
           <p className="mb-3 text-[13px] text-mute">단계를 누르면 녹화의 그 시점으로 이동합니다.</p>
-          <StepList steps={run.steps} t={total} selectedId={current.id} onSelect={(s) => player.seek(s.startSec)} />
+          <StepList steps={run.steps} t={total} selectedId={current.id} onSelect={(s) => player.seek(s.startSec ?? 0)} />
         </Panel>
       </div>
 
@@ -111,17 +111,20 @@ function ResultBody({ run }: { run: RunDetail }) {
           <Panel className="p-5">
             <h3 className="text-[15px] font-semibold">실패한 단계: {failedStep.title}</h3>
             <p className="mt-1 text-[14px] text-ink-2">{run.failure.message}</p>
-            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-[12.5px]">
-              <dt className="text-mute">기대값</dt>
-              <dd>{run.failure.expected}</dd>
-              <dt className="text-mute">실제값</dt>
-              <dd className="text-fail">{run.failure.actual}</dd>
-            </dl>
+            {(run.failure.expected || run.failure.actual) && (
+              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-[12.5px]">
+                <dt className="text-mute">기대값</dt>
+                <dd>{run.failure.expected ?? '-'}</dd>
+                <dt className="text-mute">실제값</dt>
+                <dd className="text-fail">{run.failure.actual ?? '-'}</dd>
+              </dl>
+            )}
             <div className="mt-4">
               <div className="mb-2 text-[13px] text-mute">실패 시점 스크린샷</div>
-              <VirtualScreen url={run.url} frame={failedStep.frame} />
+              <VirtualScreen url={run.url} frame={failedStep.frame} image={failedStep.screenshot && runFileUrl(run.id, 'screenshots', failedStep.screenshot)} />
             </div>
           </Panel>
+          {run.failure.analysis && (
           <Panel className="p-5">
             <h3 className="flex items-center gap-2 text-[15px] font-semibold">
               <svg viewBox="0 0 20 20" className="size-[18px] text-sun" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -136,6 +139,7 @@ function ResultBody({ run }: { run: RunDetail }) {
             <p className="mt-1 text-[14.5px] leading-relaxed">{run.failure.analysis.fix}</p>
             <p className="mt-5 border-t border-line pt-3 text-[12.5px] text-mute">AI 분석은 추정입니다. 녹화와 Trace로 직접 확인한 뒤 수정하세요.</p>
           </Panel>
+          )}
         </div>
       )}
     </div>

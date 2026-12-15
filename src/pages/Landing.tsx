@@ -192,7 +192,7 @@ function Results() {
           <VirtualScreen url={demoRun.url} frame={failedStep.frame} />
           <Panel className="p-5">
             <h3 className="text-[15px] font-semibold">AI 분석: {failedStep.title}</h3>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{failure.analysis.cause}</p>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{failure.analysis!.cause}</p>
           </Panel>
         </div>
         <div className="order-1 lg:order-2 lg:col-span-7">

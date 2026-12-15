@@ -1,37 +1,32 @@
-// 화면과 (나중에 붙을) 백엔드가 주고받을 데이터 모양.
+// 화면이 쓰는 데이터 모양. 실행 기록의 원본 모양은 shared/run.ts(서버와 같이 씀)에 있다.
+import type { Frame, LogLine, RunFailure, RunStatus, StepResult } from '../shared/run.ts'
 
-export type Browser = 'chrome' | 'edge'
+export type { Frame, LogLine, RunStatus }
 export type StepStatus = 'pending' | 'running' | 'passed' | 'failed'
-export type RunStatus = 'passed' | 'failed'
 
-/** 가상 화면에 그릴 모의 페이지 종류 (실제 앱에서는 Playwright 스크린샷/스트림으로 대체) */
+/** 소개 페이지의 모의 화면 종류 (실제 실행은 Ego 화면 프레임을 쓴다) */
 export type FrameId = 'home' | 'detail' | 'size-selected' | 'added'
 
 export interface TestStep {
   id: string
   title: string
-  /** Playwright가 실제로 할 동작을 사람이 읽을 수 있게 적은 것 */
+  /** 실제로 할 동작을 사람이 읽을 수 있게 적은 것 */
   action: string
-  /** 녹화 기준 시작 시각(초) */
-  startSec: number
-  durationSec: number
-  frame: FrameId
-  /** AI가 클릭한 위치. 모의 화면의 논리 좌표(1000×625) */
+  /** 실행 시작 기준 초. 아직 시작하지 않은 단계는 없다 */
+  startSec?: number
+  durationSec?: number
+  result?: StepResult
+  /** 단계가 끝난 뒤 찍은 스크린샷 파일 이름 */
+  screenshot?: string
+  /** 소개 페이지 모의 화면 전용 */
+  frame?: FrameId
   click?: { x: number; y: number }
-  result: RunStatus
-}
-
-export interface LogLine {
-  atSec: number
-  level: 'info' | 'action' | 'error'
-  text: string
 }
 
 export interface RunSummary {
   id: string
   title: string
   url: string
-  browser: Browser
   status: RunStatus
   /** ISO 날짜 문자열 */
   startedAt: string
@@ -39,16 +34,10 @@ export interface RunSummary {
   stepCount: number
 }
 
-export interface RunFailure {
-  stepId: string
-  message: string
-  expected: string
-  actual: string
-  analysis: { cause: string; fix: string }
-}
-
 export interface RunDetail extends RunSummary {
   steps: TestStep[]
   logs: LogLine[]
-  failure?: RunFailure
+  frames?: Frame[]
+  /** analysis는 소개 페이지 모의 데이터에만 있다 */
+  failure?: RunFailure & { analysis?: { cause: string; fix: string } }
 }
