@@ -39,7 +39,7 @@ export function Landing() {
             <button type="button" onClick={() => scrollToId('results')} className="lp-link hidden sm:inline-flex">
               결과 화면
             </button>
-            <Link to="/app/new" className="ml-2 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-void transition-transform duration-200 hover:-translate-y-px active:scale-[0.97]">
+            <Link to="/app" className="ml-2 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-void transition-transform duration-200 hover:-translate-y-px active:scale-[0.97]">
               시작하기
             </Link>
           </nav>
@@ -59,7 +59,7 @@ export function Landing() {
           <p className="mt-6 max-w-[46ch] text-[18px] leading-relaxed text-ink-2">
             URL과 확인할 내용을 적으면 바로 테스트 단계 초안이 나옵니다. 실행 전에 검토하고 고칠 수 있습니다.
           </p>
-          <Link to="/app/new" className={`${ctaPrimary} mt-10`}>
+          <Link to="/app" className={`${ctaPrimary} mt-10`}>
             시작하기
           </Link>
           <p className="mt-16 text-[13px] text-mute">TestOrbit, 2026. 화면 시안이며 모든 실행 데이터는 모의 데이터입니다.</p>
@@ -88,7 +88,7 @@ function Hero() {
             확인하고 싶은 흐름을 한국어로 적으면 Claude가 테스트 단계를 만들고, Playwright가 Chrome이나 Edge에서 실행합니다. 실행 과정은 가상 화면으로 보고 영상으로 남깁니다.
           </p>
           <div className="mt-7 flex flex-wrap gap-3 lg:mt-9">
-            <Link to="/app/new" className={ctaPrimary}>
+            <Link to="/app" className={ctaPrimary}>
               시작하기
             </Link>
             <button type="button" onClick={() => scrollToId('how')} className={ctaSecondary}>

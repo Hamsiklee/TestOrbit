@@ -1,11 +1,14 @@
+// 테스트 만들기·편집. 프로젝트 안에서 열리며, 저장하면 그 프로젝트의 궤도에 행성이 생긴다.
 import { useEffect, useState, type FormEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router'
-import type { RunRecord } from '../../shared/run.ts'
-import { describeStep, findDangerWords, isHttpUrl, stepError, stepTypeLabels, stepTypes, type Step, type StepType } from '../../shared/steps.ts'
+import { useNavigate, useParams } from 'react-router'
+import type { ProjectView, TestCase } from '../../shared/project.ts'
+import { isHttpUrl, stepError, stepTypeLabels, stepTypes, type Step, type StepType } from '../../shared/steps.ts'
+import { Crumb } from '../components/RunCrumb'
+import { StepPreview } from '../components/StepPreview'
 import { btn, field } from '../components/styles'
-import { Panel } from '../components/ui'
-import { api, useServerStatus } from '../lib/api'
-import { examplePrompt, exampleUrl } from '../mocks/data'
+import { Loading, Spinner, Panel, StepNode } from '../components/ui'
+import { api } from '../lib/api'
+import { examplePrompt } from '../mocks/data'
 
 /** 단계 종류마다 보여 줄 입력칸과 안내 문구 */
 const fieldsFor: Record<StepType, { target?: string; value?: string }> = {
@@ -19,37 +22,35 @@ const fieldsFor: Record<StepType, { target?: string; value?: string }> = {
 }
 
 const newId = () => `s${crypto.randomUUID().slice(0, 8)}`
-const small = `${field} h-9 text-[13px]`
+const small = `${field} h-9 text-meta`
 
 export function NewTest() {
+  const { pid = '', tid } = useParams()
+  const [project, setProject] = useState<ProjectView | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    api<ProjectView>(`/projects/${pid}`).then(setProject, (e: Error) => setError(e.message))
+  }, [pid])
+  if (error) return <p role="alert" className="text-body text-fail">{error}</p>
+  if (!project) return <Loading>프로젝트를 불러오는 중입니다.</Loading>
+  const test = tid ? project.tests.find((t) => t.id === tid) : undefined
+  if (tid && !test) return <p className="text-body text-ink-2">이 테스트를 찾을 수 없습니다.</p>
+  // key: 다른 테스트로 바뀌면 입력 상태를 처음부터 다시 만든다
+  return <TestForm key={tid ?? 'new'} project={project} test={test} />
+}
+
+function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) {
   const navigate = useNavigate()
-  const status = useServerStatus()
-  const rerun = (useLocation().state as { rerun?: string } | null)?.rerun
-  const [url, setUrl] = useState(exampleUrl)
+  const [name, setName] = useState(test?.title ?? '')
+  const [url, setUrl] = useState(test?.url ?? project.url)
   const [prompt, setPrompt] = useState('')
-  const [steps, setSteps] = useState<Step[] | null>(null)
+  const [steps, setSteps] = useState<Step[] | null>(test?.steps ?? null)
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [starting, setStarting] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ url?: string; prompt?: string }>({})
   const [notice, setNotice] = useState<string | null>(null)
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({})
-  const [danger, setDanger] = useState<string[] | null>(null)
-
-  // 결과 화면의 "다시 실행": 그 실행의 주소와 단계를 채워 다시 검토하게 한다
-  useEffect(() => {
-    if (!rerun) return
-    api<RunRecord>(`/runs/${rerun}`).then(
-      (r) => {
-        setUrl(r.url)
-        setPrompt(r.title)
-        setSteps(r.steps.map(({ id, type, title, target, value }) => ({ id, type, title, target, value })))
-      },
-      (e: Error) => setNotice(e.message),
-    )
-  }, [rerun])
-
-  const egoReady = status !== null && status !== 'offline' && !!status.ego
 
   function checkUrl() {
     const message = isHttpUrl(url) ? undefined : 'http:// 또는 https://로 시작하는 주소를 입력하세요.'
@@ -68,7 +69,6 @@ export function NewTest() {
     setLoading(true)
     setSteps(null)
     setNotice(null)
-    setDanger(null)
     setStepErrors({})
     try {
       setSteps((await api<{ steps: Step[] }>('/steps', { url, goal: prompt.trim() })).steps)
@@ -85,16 +85,14 @@ export function NewTest() {
     setSteps([{ id: newId(), type: 'goto', title: '시작 페이지 열기', value: url }])
     setEditing(true)
     setNotice(null)
-    setDanger(null)
     setStepErrors({})
   }
 
   function updateStep(id: string, patch: Partial<Step>) {
     setSteps((list) => list && list.map((s) => (s.id === id ? { ...s, ...patch } : s)))
-    setDanger(null)
   }
 
-  async function handleRun(confirmed = false) {
+  async function handleSave() {
     if (!steps?.length || !checkUrl()) return
     const found = Object.fromEntries(steps.flatMap((s) => (stepError(s, url) ? [[s.id, stepError(s, url)!]] : [])))
     setStepErrors(found)
@@ -102,156 +100,176 @@ export function NewTest() {
       setEditing(true)
       return
     }
-    const words = findDangerWords(steps)
-    if (words.length && !confirmed) {
-      setDanger(words)
-      return
-    }
-    setStarting(true)
+    setSaving(true)
     setNotice(null)
+    // 이름을 비우면 테스트할 내용의 앞부분을 이름으로 쓴다
+    const title = name.trim() || prompt.trim().slice(0, 40) || steps[0].title
     try {
-      const { id } = await api<{ id: string }>('/runs', { title: prompt.trim() || '직접 작성한 테스트', url, steps, confirmDanger: confirmed })
-      navigate(`/app/runs/${id}/live`)
+      const saved = await api<TestCase>(test ? `/projects/${project.id}/tests/${test.id}` : `/projects/${project.id}/tests`, { title, url, steps })
+      navigate(`/app/projects/${project.id}/tests/${saved.id}`)
     } catch (err) {
       setNotice((err as Error).message)
-      setStarting(false)
+      setSaving(false)
     }
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-      <form onSubmit={handleGenerate} noValidate className="flex flex-col gap-6">
-        <div>
-          <label htmlFor="url" className="mb-2 block text-[14px] font-medium text-ink-2">
-            대상 URL
-          </label>
-          <input
-            id="url"
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="http://localhost:5173"
-            aria-invalid={!!errors.url}
-            aria-describedby={errors.url ? 'url-error' : undefined}
-            className={`${field} h-11 font-mono text-[14px]`}
-          />
-          {errors.url && <p id="url-error" className="mt-2 text-[13px] text-fail">{errors.url}</p>}
-        </div>
-
-        <div>
-          <label htmlFor="prompt" className="mb-2 block text-[14px] font-medium text-ink-2">
-            무엇을 테스트할까요?
-          </label>
-          <textarea
-            id="prompt"
-            rows={6}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="예: 상품 목록에서 상품을 열고 사이즈를 고른 뒤 장바구니에 담고, '장바구니에 담았습니다' 안내가 보이는지 확인해 줘."
-            aria-invalid={!!errors.prompt}
-            aria-describedby={errors.prompt ? 'prompt-error' : 'prompt-hint'}
-            className={`${field} resize-y py-3 leading-relaxed`}
-          />
-          {errors.prompt ? (
-            <p id="prompt-error" className="mt-2 text-[13px] text-fail">{errors.prompt}</p>
-          ) : (
-            <p id="prompt-hint" className="mt-2 text-[13px] text-mute">
-              평소 말하듯 적으면 됩니다. 확인할 결과(무엇이 보여야 하는지)를 함께 적으면 단계가 더 정확해집니다.
-            </p>
-          )}
-          {!prompt && (
-            <button type="button" onClick={() => setPrompt(examplePrompt)} className="mt-2 text-[13px] text-sun underline-offset-4 hover:underline">
-              예시 문장 넣기
-            </button>
-          )}
-        </div>
-
-        {notice && (
-          <p role="alert" className="rounded-xl border border-fail/40 bg-fail/10 px-4 py-3 text-[14px] text-ink">
-            {notice}
-          </p>
-        )}
-
-        {danger && (
-          <div role="alert" className="rounded-xl border border-fail/40 bg-fail/10 px-4 py-3 text-[14px] text-ink">
-            <p>
-              되돌리기 어려운 동작일 수 있는 클릭 단계가 있습니다 ({danger.join(', ')}). Ego 브라우저의 로그인된 프로필에서 실행되므로 실제 결제·주문·삭제가 일어날 수 있습니다. 그래도 실행할까요?
-            </p>
-            <div className="mt-3 flex gap-2">
-              <button type="button" className={btn.primary} onClick={() => handleRun(true)} disabled={starting}>
-                확인하고 실행
-              </button>
-              <button type="button" className={btn.secondary} onClick={() => setDanger(null)}>
-                취소
-              </button>
+    <div className="flex flex-col gap-5">
+      <Crumb items={[{ to: `/app/projects/${project.id}`, label: project.name }, { label: test ? test.title : '새 테스트' }]} />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Panel>
+          <form onSubmit={handleGenerate} noValidate className="flex flex-col gap-6 p-6">
+            <div className="grid gap-6 md:grid-cols-2">
+              <div>
+                <label htmlFor="name" className="mb-2 block text-body font-medium text-ink-2">
+                  테스트 이름
+                </label>
+                <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 장바구니 담기" className={`${field} h-11`} />
+                <p className="mt-2 text-meta text-mute">비우면 테스트할 내용의 앞부분을 이름으로 씁니다.</p>
+              </div>
+              <div>
+                <label htmlFor="url" className="mb-2 block text-body font-medium text-ink-2">
+                  시작 주소
+                </label>
+                <div className="relative">
+                  <svg viewBox="0 0 16 16" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-mute" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6.2" />
+                    <path d="M1.8 8h12.4M8 1.8c1.8 1.8 2.6 3.9 2.6 6.2S9.8 12.4 8 14.2C6.2 12.4 5.4 10.3 5.4 8S6.2 3.6 8 1.8Z" />
+                  </svg>
+                  <input
+                    id="url"
+                    type="url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="http://localhost:5173"
+                    aria-invalid={!!errors.url}
+                    aria-describedby={errors.url ? 'url-error' : undefined}
+                    className={`${field} h-11 pl-11 font-mono text-body`}
+                  />
+                </div>
+                {errors.url && <p id="url-error" className="mt-2 text-meta text-fail">{errors.url}</p>}
+              </div>
             </div>
-          </div>
-        )}
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
-          <button type="submit" className={btn.secondary} disabled={loading}>
-            {loading ? '단계를 만드는 중…' : steps ? '단계 다시 만들기' : '테스트 단계 만들기'}
-          </button>
-          <button type="button" className={btn.secondary} disabled={loading} onClick={handleWrite}>
-            직접 작성
-          </button>
-          <button type="button" className={btn.primary} disabled={!steps?.length || loading || starting || !egoReady} onClick={() => handleRun()}>
-            {starting ? '실행 준비 중…' : '실행'}
-          </button>
-          {!steps && !loading && <span className="text-[13px] text-mute">단계를 만들어 검토한 뒤 실행할 수 있습니다.</span>}
-          {steps && !loading && <span className="text-[13px] text-mute">Ego 브라우저의 기본 프로필(로그인된 사이트 포함)에서 실행됩니다.</span>}
-        </div>
-      </form>
-
-      <Panel className="self-start p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[15px] font-semibold">테스트 단계</h2>
-          {steps && !loading && (
-            <button type="button" onClick={() => setEditing(!editing)} className="text-[13px] text-sun underline-offset-4 hover:underline" aria-pressed={editing}>
-              {editing ? '편집 끝내기' : '편집'}
-            </button>
-          )}
-        </div>
-        {loading && (
-          <ul className="mt-4 flex flex-col gap-3" aria-label="단계를 만드는 중">
-            {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="h-12 animate-pulse rounded-lg bg-raised motion-reduce:animate-none" />
-            ))}
-          </ul>
-        )}
-        {!loading && !steps && (
-          <p className="mt-3 text-[14px] leading-relaxed text-mute">
-            ‘테스트 단계 만들기’를 누르면 Claude가 대상 페이지를 보고 만든 단계가 여기에 나타납니다. ‘직접 작성’으로 처음부터 쓸 수도 있습니다. 실행 전에 순서와 확인 항목을 검토하세요.
-          </p>
-        )}
-        {!loading && steps && (
-          <>
-            <p className="mt-1 text-[13px] text-mute">{steps.length}단계입니다. 실행 전에 순서를 확인하세요.</p>
-            <ol className="mt-4 flex flex-col gap-2">
-              {steps.map((s, i) =>
-                editing ? (
-                  <StepEditor key={s.id} index={i} step={s} error={stepErrors[s.id]} onChange={(patch) => updateStep(s.id, patch)} onRemove={() => setSteps(steps.filter((x) => x.id !== s.id))} />
-                ) : (
-                  <li key={s.id} className={`flex gap-3 rounded-lg border bg-deck px-3 py-2.5 ${stepErrors[s.id] ? 'border-fail/50' : 'border-line'}`}>
-                    <span className="w-4 pt-0.5 text-right font-mono text-[12px] text-mute">{i + 1}</span>
-                    <span className="min-w-0">
-                      <span className="block text-[14px]">{s.title}</span>
-                      <code className="mt-0.5 block truncate font-mono text-[11.5px] text-mute" title={describeStep(s)}>
-                        {describeStep(s)}
-                      </code>
-                    </span>
-                  </li>
-                ),
+            <div>
+              <label htmlFor="prompt" className="mb-2 block text-body font-medium text-ink-2">
+                무엇을 테스트할까요?
+              </label>
+              <textarea
+                id="prompt"
+                rows={5}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="예: 상품 목록에서 상품을 열고 사이즈를 고른 뒤 장바구니에 담고, '장바구니에 담았습니다' 안내가 보이는지 확인해 줘."
+                aria-invalid={!!errors.prompt}
+                aria-describedby={errors.prompt ? 'prompt-error' : 'prompt-hint'}
+                className={`${field} resize-y py-3 leading-relaxed`}
+              />
+              {errors.prompt ? (
+                <p id="prompt-error" className="mt-2 text-meta text-fail">{errors.prompt}</p>
+              ) : (
+                <p id="prompt-hint" className="mt-2 text-meta text-mute">
+                  평소 말하듯 적으면 됩니다. 확인할 결과(무엇이 보여야 하는지)를 함께 적으면 단계가 더 정확해집니다.
+                </p>
               )}
-            </ol>
-            {editing && (
-              <button type="button" className={`${btn.secondary} mt-3 h-9 w-full text-[14px]`} onClick={() => setSteps([...steps, { id: newId(), type: 'click', title: '', target: '' }])}>
-                단계 추가
+              {!prompt && (
+                <button type="button" onClick={() => setPrompt(examplePrompt)} className="mt-2 text-meta text-sun underline-offset-4 hover:underline">
+                  예시 문장 넣기
+                </button>
+              )}
+            </div>
+
+            {notice && (
+              <p role="alert" className="rounded-xl border border-fail/40 bg-fail/10 px-4 py-3 text-body text-ink">
+                {notice}
+              </p>
+            )}
+
+            <div className="-mx-6 -mb-6 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-line bg-deck/60 px-6 py-4">
+              {/* 단계가 없으면 "만들기"가, 단계가 생기면 "저장"이 주 동작이다 */}
+              <button type="submit" className={steps ? btn.secondary : btn.primary} disabled={loading || saving}>
+                {loading ? (
+                  <>
+                    <Spinner />
+                    단계를 만드는 중…
+                  </>
+                ) : steps ? (
+                  '단계 다시 만들기'
+                ) : (
+                  '테스트 단계 만들기'
+                )}
+              </button>
+              <button type="button" className={btn.secondary} disabled={loading || saving} onClick={handleWrite}>
+                직접 작성
+              </button>
+              <button type="button" className={`${steps ? btn.primary : btn.secondary} ml-auto`} disabled={!steps?.length || loading || saving} onClick={handleSave}>
+                {saving ? '저장하는 중…' : test ? '변경 저장' : '테스트 저장'}
+              </button>
+              <p className="basis-full text-meta text-mute">
+                {loading ? 'Claude가 대상 페이지를 보고 단계를 만들고 있습니다.' : steps ? '저장하면 프로젝트 목록에 들어갑니다. 실행은 테스트 화면에서 합니다.' : '단계를 만들어 검토한 뒤 저장할 수 있습니다.'}
+              </p>
+            </div>
+          </form>
+        </Panel>
+
+        <Panel className="p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-body font-semibold">테스트 단계</h2>
+            {steps && !loading && (
+              <button type="button" onClick={() => setEditing(!editing)} className="text-meta text-sun underline-offset-4 hover:underline" aria-pressed={editing}>
+                {editing ? '편집 끝내기' : '편집'}
               </button>
             )}
-          </>
-        )}
-      </Panel>
+          </div>
+          {loading && (
+            <ul className="mt-4 flex flex-col gap-3" aria-label="단계를 만드는 중" aria-busy="true">
+              {[0, 1, 2, 3].map((i) => (
+                <li key={i} className="h-12 animate-pulse rounded-lg bg-raised motion-reduce:animate-none" />
+              ))}
+            </ul>
+          )}
+          {!loading && !steps && (
+            <ol className="relative mt-5 flex flex-col gap-5">
+              {/* 세 단계를 잇는 궤도선 */}
+              <span className="absolute top-3 bottom-3 left-[11px] w-px bg-line-strong" aria-hidden="true" />
+              {[
+                ['대상과 할 일 적기', '왼쪽에 시작 주소와 확인할 내용을 평소 말하듯 적습니다.'],
+                ['단계 검토', '‘테스트 단계 만들기’를 누르면 Claude가 대상 페이지를 보고 만든 단계가 여기에 나타납니다. ‘직접 작성’으로 처음부터 쓸 수도 있습니다.'],
+                ['저장', '순서와 확인 항목을 검토한 뒤 저장하면 프로젝트 목록에 들어갑니다.'],
+              ].map(([title, body], i) => (
+                <li key={title} className="relative flex gap-4">
+                  <StepNode index={i} status="pending" />
+                  <span className="min-w-0 pt-0.5">
+                    <span className="block text-body font-medium text-ink">{title}</span>
+                    <span className="mt-1 block text-meta leading-relaxed text-mute">{body}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {!loading && steps && (
+            <>
+              <p className="mt-1 text-meta text-mute">{steps.length}단계입니다. 저장 전에 순서를 확인하세요.</p>
+              <div className="mt-4">
+                {editing ? (
+                  <ol className="flex flex-col gap-2">
+                    {steps.map((s, i) => (
+                      <StepEditor key={s.id} index={i} step={s} error={stepErrors[s.id]} onChange={(patch) => updateStep(s.id, patch)} onRemove={() => setSteps(steps.filter((x) => x.id !== s.id))} />
+                    ))}
+                  </ol>
+                ) : (
+                  <StepPreview steps={steps} errors={stepErrors} />
+                )}
+              </div>
+              {editing && (
+                <button type="button" className={`${btn.secondary} mt-3 h-9 w-full text-body`} onClick={() => setSteps([...steps, { id: newId(), type: 'click', title: '', target: '' }])}>
+                  단계 추가
+                </button>
+              )}
+            </>
+          )}
+        </Panel>
+      </div>
     </div>
   )
 }
@@ -262,7 +280,7 @@ function StepEditor({ index, step, error, onChange, onRemove }: { index: number;
   return (
     <li className={`flex flex-col gap-2 rounded-lg border bg-deck p-3 ${error ? 'border-fail/50' : 'border-line'}`}>
       <div className="flex items-center gap-2">
-        <span className="w-4 text-right font-mono text-[12px] text-mute">{n}</span>
+        <span className="w-4 text-right text-caption text-mute tabular-nums">{n}</span>
         <select
           value={step.type}
           onChange={(e) => {
@@ -279,14 +297,14 @@ function StepEditor({ index, step, error, onChange, onRemove }: { index: number;
             </option>
           ))}
         </select>
-        <button type="button" onClick={onRemove} className="h-9 shrink-0 rounded-lg px-2 text-[13px] text-mute hover:bg-raised hover:text-fail" aria-label={`${n}단계 삭제`}>
+        <button type="button" onClick={onRemove} className="h-9 shrink-0 rounded-lg px-2 text-meta text-mute hover:bg-raised hover:text-fail" aria-label={`${n}단계 삭제`}>
           삭제
         </button>
       </div>
       <input value={step.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="단계 이름 예: 장바구니 담기 누르기" className={small} aria-label={`${n}단계 이름`} />
       {f.target && <input value={step.target ?? ''} onChange={(e) => onChange({ target: e.target.value })} placeholder={f.target} className={`${small} font-mono`} aria-label={`${n}단계 대상`} />}
       {f.value && <input value={step.value ?? ''} onChange={(e) => onChange({ value: e.target.value })} placeholder={f.value} className={`${small} font-mono`} aria-label={`${n}단계 값`} />}
-      {error && <p className="text-[12.5px] text-fail">{error}</p>}
+      {error && <p className="text-caption text-fail">{error}</p>}
     </li>
   )
 }

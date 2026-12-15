@@ -5,10 +5,27 @@ import type { StepStatus } from '../types'
 export function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
-        <circle cx="16" cy="16" r="6" fill="var(--color-sun)" />
-        <ellipse cx="16" cy="16" rx="14" ry="6" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <circle cx="28.4" cy="10.6" r="2" fill="currentColor" />
+      {/* 고리 뒤쪽 → 빛 받은 행성(띠 무늬) → 고리 앞쪽 순서로 그려 고리가 행성을 감싸 보이게 한다. public/favicon.svg와 같은 그림 */}
+      <svg viewBox="0 0 32 32" className="size-7" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="logo-planet" cx="0.36" cy="0.3" r="0.75">
+            <stop offset="0" stopColor="#fff3dc" />
+            <stop offset="0.45" stopColor="#f2b35e" />
+            <stop offset="1" stopColor="#8a5418" />
+          </radialGradient>
+          <clipPath id="logo-clip">
+            <circle cx="16" cy="16" r="7.5" />
+          </clipPath>
+        </defs>
+        <g transform="rotate(-24 16 16)">
+          <path d="M 1.5 16 A 14.5 5 0 0 1 30.5 16" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.4" />
+          <circle cx="16" cy="16" r="7.5" fill="url(#logo-planet)" />
+          <g clipPath="url(#logo-clip)" stroke="#8a5418" strokeOpacity="0.35" strokeWidth="1.1">
+            <path d="M 7 13.2 H 25 M 7 18.6 H 25" />
+          </g>
+          <path d="M 30.5 16 A 14.5 5 0 0 1 1.5 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="30.5" cy="16" r="1.8" fill="currentColor" />
+        </g>
       </svg>
       <span className="text-[17px] font-semibold tracking-[-0.02em]">TestOrbit</span>
     </span>
@@ -25,9 +42,36 @@ const statusStyle: Record<StepStatus, { label: string; cls: string }> = {
 export function StatusBadge({ status }: { status: StepStatus }) {
   const s = statusStyle[status]
   return (
-    <span className={`inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium ${s.cls}`}>
+    <span className={`inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-caption font-medium ${s.cls}`}>
       {s.label}
     </span>
+  )
+}
+
+const nodeStyle: Record<StepStatus, string> = {
+  pending: 'border-line-strong bg-panel text-mute',
+  running: 'border-sun/70 bg-sun/15 text-sun',
+  passed: 'border-pass/50 bg-pass/12 text-pass',
+  failed: 'border-fail/55 bg-fail/12 text-fail',
+}
+
+/** 단계 번호 동그라미. 색은 그 단계의 상태 */
+export function StepNode({ index, status }: { index: number; status: StepStatus }) {
+  return <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-caption font-medium tabular-nums ${nodeStyle[status]}`}>{index + 1}</span>
+}
+
+/** 불러오는 중 표시 */
+export function Spinner({ className = '' }: { className?: string }) {
+  return <span className={`inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none ${className}`} aria-hidden="true" />
+}
+
+/** 화면 전체를 불러오는 동안 보여 주는 한 줄 */
+export function Loading({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="flex items-center gap-2.5 text-body text-mute">
+      <Spinner className="text-ink-2" />
+      {children}
+    </p>
   )
 }
 
@@ -37,7 +81,14 @@ export function StatusDot({ status }: { status: StepStatus }) {
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-line bg-panel ${className}`}>{children}</section>
+  // 위쪽 가장자리에 아주 옅은 빛(inset)과 아래로 떨어지는 그림자로 바탕에서 한 겹 떠 보이게 한다
+  return (
+    <section
+      className={`rounded-2xl border border-line bg-panel bg-[linear-gradient(180deg,rgb(255_255_255/0.03),transparent_120px)] shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_16px_40px_-20px_rgb(0_0_0/0.7)] ${className}`}
+    >
+      {children}
+    </section>
+  )
 }
 
 /**

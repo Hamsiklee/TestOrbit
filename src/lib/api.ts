@@ -2,10 +2,29 @@ import { useOutletContext } from 'react-router'
 
 // 로컬 서버(server/) 호출. 개발 중에는 vite가 /api 를 서버로 넘긴다.
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+/** 위험 단어가 든 테스트. 서버가 확인을 요구할 때 오류와 함께 보낸다 */
+export interface DangerItem {
+  testId: string
+  title: string
+  words: string[]
+}
+
+export class ApiError extends Error {
+  danger?: DangerItem[]
+}
+
+export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error ?? `서버 오류 (${res.status})`)
+  if (!res.ok) {
+    const err = new ApiError(data.error ?? `서버 오류 (${res.status})`)
+    err.danger = data.danger
+    throw err
+  }
   return data as T
 }
 

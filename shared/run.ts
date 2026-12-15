@@ -38,6 +38,11 @@ export interface RunRecord {
   id: string
   title: string
   url: string
+  /** 어느 프로젝트의 어느 테스트를 돌린 기록인지 */
+  projectId?: string
+  testId?: string
+  /** 전체 실행의 일부였다면 그 묶음 */
+  batchId?: string
   status: RunStatus
   /** ISO 날짜 문자열 */
   startedAt: string

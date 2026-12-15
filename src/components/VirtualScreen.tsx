@@ -15,25 +15,26 @@ interface Props {
   image?: string
   /** 클릭 표시를 그릴 논리 좌표. 없으면 표시하지 않음 */
   click?: { x: number; y: number }
-  /** 화면 위에 겹칠 배지 등 (REC 표시) */
-  overlay?: ReactNode
+  /** 주소창 오른쪽에 둘 배지 (REC, 녹화 재생). 화면 내용을 가리지 않게 창 테두리에 둔다 */
+  badge?: ReactNode
 }
 
-export function VirtualScreen({ url, frame, image, click, overlay }: Props) {
+export function VirtualScreen({ url, frame, image, click, badge }: Props) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[0_24px_60px_rgb(0_0_0/0.45)]">
+    <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_24px_60px_-12px_rgb(0_0_0/0.6)]">
       <div className="flex h-10 items-center gap-3 border-b border-line px-3">
         <div className="flex gap-1.5" aria-hidden="true">
           <span className="size-2.5 rounded-full bg-ink/15" />
           <span className="size-2.5 rounded-full bg-ink/15" />
           <span className="size-2.5 rounded-full bg-ink/15" />
         </div>
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-void/70 px-3 text-[13px] text-ink-2">
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-void/70 px-3 text-meta text-ink-2">
           <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 text-mute" aria-hidden="true">
             <path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z" fill="none" stroke="currentColor" strokeWidth="1.3" />
           </svg>
-          <span className="truncate font-mono text-[12px]">{url}</span>
+          <span className="truncate font-mono text-caption">{url}</span>
         </div>
+        {badge}
       </div>
       <div className="relative">
         <ScaledFrame width={SCREEN_W} height={SCREEN_H}>
@@ -57,7 +58,6 @@ export function VirtualScreen({ url, frame, image, click, overlay }: Props) {
             </div>
           )}
         </ScaledFrame>
-        {overlay}
       </div>
     </div>
   )

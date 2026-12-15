@@ -27,6 +27,9 @@ export interface RunSummary {
   id: string
   title: string
   url: string
+  projectId?: string
+  testId?: string
+  batchId?: string
   status: RunStatus
   /** ISO 날짜 문자열 */
   startedAt: string

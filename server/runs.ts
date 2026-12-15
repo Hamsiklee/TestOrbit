@@ -14,6 +14,10 @@ interface Current {
   record: RunRecord
   token: string
   listeners: Set<Listener>
+  /** 끝나면(저장까지 마친 뒤) 풀린다 */
+  done: Promise<void>
+  stop?: () => void
+  stopped?: boolean
 }
 let current: Current | null = null
 
@@ -21,7 +25,7 @@ export const isBusy = () => current !== null
 export const currentRun = (id: string) => (current?.record.id === id ? current : null)
 
 const runDir = (id: string) => join(RUNS_DIR, id)
-const save = (r: RunRecord) => writeFile(join(runDir(r.id), 'run.json'), JSON.stringify(r, null, 2), 'utf8')
+export const saveRun = (r: RunRecord) => writeFile(join(runDir(r.id), 'run.json'), JSON.stringify(r, null, 2), 'utf8')
 
 function broadcast(event: 'run' | 'frame', data: RunRecord | Frame) {
   for (const l of current?.listeners ?? []) l(event, data)
@@ -33,13 +37,16 @@ function newRunId() {
   return `${d.slice(0, 10).replaceAll('-', '')}-${d.slice(11, 19).replaceAll(':', '')}-${randomUUID().slice(0, 4)}`
 }
 
-export async function startRun(input: { title: string; url: string; steps: Step[] }, port: number): Promise<RunRecord> {
+export async function startRun(input: { title: string; url: string; steps: Step[]; projectId?: string; testId?: string; batchId?: string }, port: number): Promise<RunRecord> {
   if (current) throw new Error('busy')
   const id = newRunId()
   const record: RunRecord = {
     id,
     title: input.title,
     url: input.url,
+    projectId: input.projectId,
+    testId: input.testId,
+    batchId: input.batchId,
     status: 'running',
     startedAt: new Date().toISOString(),
     durationSec: 0,
@@ -48,11 +55,11 @@ export async function startRun(input: { title: string; url: string; steps: Step[
     logs: [],
     frames: [],
   }
-  const run: Current = { record, token: randomUUID(), listeners: new Set() }
+  const run: Current = { record, token: randomUUID(), listeners: new Set(), done: Promise.resolve() }
   current = run
   await mkdir(runDir(id), { recursive: true })
   await writeFile(join(runDir(id), 'input.json'), JSON.stringify({ url: input.url, steps: input.steps }), 'utf8')
-  await save(record)
+  await saveRun(record)
 
   const child = runEgoScript(join(import.meta.dirname, 'runner.ts'), {
     runId: id,
@@ -60,17 +67,31 @@ export async function startRun(input: { title: string; url: string; steps: Step[
     post: `http://127.0.0.1:${port}/internal/runs/${id}/events`,
     token: run.token,
   })
-  waitForExit(child)
+  run.stop = () => child.kill()
+  run.done = waitForExit(child)
     .catch((e: Error) => {
-      if (record.status === 'running') record.logs.push({ atSec: record.durationSec, level: 'error', text: `Ego 실행이 비정상 종료되었습니다: ${e.message}` })
+      if (record.status === 'running') {
+        record.logs.push({ atSec: record.durationSec, level: 'error', text: run.stopped ? '사용자가 실행을 중단했습니다.' : `Ego 실행이 비정상 종료되었습니다: ${e.message}` })
+      }
     })
     .finally(async () => {
       if (record.status === 'running') finish(record)
-      await save(record)
+      await saveRun(record)
       broadcast('run', record)
       current = null
     })
   return record
+}
+
+/** 실행이 끝나고 기록이 저장될 때까지 기다린다 */
+export const waitForRun = (id: string) => currentRun(id)?.done ?? Promise.resolve()
+
+/** 지금 돌고 있는 실행을 중단한다. 없으면 false */
+export function stopRun() {
+  if (!current?.stop) return false
+  current.stopped = true
+  current.stop()
+  return true
 }
 
 function finish(record: RunRecord) {
@@ -104,7 +125,7 @@ export function applyEvent(id: string, token: string, ev: RunnerEvent): boolean 
       finish(r)
       break
   }
-  if (ev.type !== 'log') void save(r)
+  if (ev.type !== 'log') void saveRun(r)
   broadcast('run', r)
   return true
 }

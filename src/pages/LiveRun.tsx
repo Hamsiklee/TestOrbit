@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { RunCrumb } from '../components/RunCrumb'
 import { RunView, StepProgress } from '../components/RunView'
 import { btn } from '../components/styles'
+import { Loading } from '../components/ui'
 import type { Frame, RunDetail } from '../types'
 
 /** 실행 화면: 서버가 SSE로 보내는 진행 상황(run)과 화면 프레임(frame)을 받아 그린다 */
@@ -38,7 +40,7 @@ function LiveRunStream({ id }: { id: string }) {
   }, [id])
 
   if (missing) return <RunNotFound />
-  if (!run) return <p className="text-[14px] text-mute">실행 정보를 불러오는 중입니다.</p>
+  if (!run) return <Loading>실행 정보를 불러오는 중입니다.</Loading>
   return <LiveRunBody run={run} />
 }
 
@@ -49,17 +51,16 @@ function LiveRunBody({ run }: { run: RunDetail }) {
   const failed = run.steps.filter((s) => s.result === 'failed').length
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <div className="flex flex-col gap-5">
+      <RunCrumb run={run} />
+      <div className="flex items-start justify-between gap-8">
         <div className="min-w-0">
-          <h2 className="truncate text-[20px] font-semibold tracking-[-0.01em]">{run.title}</h2>
-          <p className="mt-0.5 truncate text-[13px] text-mute">
-            <span className="font-mono">{run.url}</span>
-            <span className="mx-2 text-line-strong">|</span>
-            Ego
-          </p>
+          <h2 className="line-clamp-2 text-heading font-semibold text-balance" title={run.title}>
+            {run.title}
+          </h2>
+          <p className="mt-1.5 truncate font-mono text-caption text-mute">{run.url}</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-5 pt-1">
           <StepProgress steps={run.steps} t={t} />
           {done && (
             <Link to={`/app/runs/${run.id}/result`} className={btn.primary}>
@@ -69,7 +70,8 @@ function LiveRunBody({ run }: { run: RunDetail }) {
         </div>
       </div>
       {done && (
-        <p role="status" className={`rounded-xl border px-4 py-3 text-[14px] ${run.status === 'failed' ? 'border-fail/40 bg-fail/10 text-ink' : 'border-pass/40 bg-pass/10 text-ink'}`}>
+        <p role="status" className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-body text-ink ${run.status === 'failed' ? 'border-fail/35 bg-fail/[0.07]' : 'border-pass/35 bg-pass/[0.07]'}`}>
+          <span className={`size-1.5 shrink-0 rounded-full ${run.status === 'failed' ? 'bg-fail' : 'bg-pass'}`} aria-hidden="true" />
           {run.status === 'passed'
             ? '실행이 끝났습니다. 모든 단계가 성공했습니다.'
             : `실행이 끝났습니다. ${failed ? `${failed}개 단계가 실패했습니다.` : '끝까지 실행하지 못했습니다.'}${run.failure ? ` ${run.failure.message}` : ''}`}
@@ -82,9 +84,9 @@ function LiveRunBody({ run }: { run: RunDetail }) {
 
 export function RunNotFound() {
   return (
-    <div className="mt-16 text-center">
-      <p className="text-[15px] text-ink-2">이 실행 기록을 찾을 수 없습니다. 삭제되었거나 주소가 잘못되었습니다.</p>
-      <Link to="/app/history" className={`${btn.secondary} mt-5`}>
+    <div className="mt-16 flex flex-col items-center gap-4 text-center">
+      <p className="text-body text-ink-2">이 실행 기록을 찾을 수 없습니다. 삭제되었거나 주소가 잘못되었습니다.</p>
+      <Link to="/app/history" className={btn.secondary}>
         실행 기록으로 가기
       </Link>
     </div>

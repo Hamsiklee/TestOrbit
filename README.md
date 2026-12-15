@@ -72,18 +72,22 @@ npm.cmd run dev      # 화면 개발 서버 http://localhost:5180 (/api 는 4317
 | 주소 | 화면 | 내용 |
 | --- | --- | --- |
 | `#/` | 소개 페이지 | TestOrbit 설명. 모의 데모 실행이 재생됩니다. |
-| `#/app/new` | 새 테스트 | 대상 URL, "무엇을 테스트할까요?", AI 단계 생성, 단계 편집과 직접 작성, 실행. |
+| `#/app` | 프로젝트 목록 | 프로젝트 카드(테스트 수, 성공·실패 수, 마지막 실행). 새 프로젝트 만들기. |
+| `#/app/projects/:pid` | 프로젝트 | 테스트 목록(번호, 마지막 결과, 단계 수). 전체 실행(순서대로 하나씩, 실패해도 계속, 멈추기)과 결과 요약. |
+| `#/app/projects/:pid/tests/new`, `…/:tid/edit` | 테스트 만들기·편집 | 이름, 시작 주소, "무엇을 테스트할까요?", AI 단계 생성, 단계 편집과 직접 작성, 저장. |
+| `#/app/projects/:pid/tests/:tid` | 테스트 | 단계 목록, 이 테스트의 실행 기록, 실행·편집·삭제. |
 | `#/app/runs/:id/live` | 실행 화면 | 단계 진행 상황, 오른쪽 실시간 Ego 화면, 아래 로그 (SSE로 받음). |
 | `#/app/runs/:id/result` | 실행 결과 | 성공/실패, 녹화 재생(플립북), 단계 타임라인, 실패 상세와 스크린샷, 다시 실행. |
-| `#/app/history` | 실행 기록 | `data/runs`의 실행 목록. 전체/성공/실패로 거릅니다. |
+| `#/app/history` | 실행 기록 | `data/runs`의 실행 목록. 전체/성공/실패로 거르고, 전체 실행은 묶음 머리글 아래 모입니다. |
 | `#/app/settings` | 설정 | Ego 연결 상태, AI 생성 방식, 저장 위치 안내. |
 
 ## 폴더 구조
 
 ```
-shared/               화면과 서버가 같이 쓰는 단계·실행 기록 모양, 단계 검사, 위험 단어 검사
+shared/               화면과 서버가 같이 쓰는 프로젝트·테스트·실행 기록 모양, 단계 검사, 위험 단어 검사
 server/
-  index.ts            로컬 서버 (node:http): /api/status, /api/steps, /api/runs, SSE, 빌드된 화면
+  index.ts            로컬 서버 (node:http): /api/status, /api/steps, /api/projects…, /api/runs, SSE, 빌드된 화면
+  projects.ts         프로젝트·테스트 저장(data/projects.json), 전체 실행(data/batches.json), 기존 기록 자동 묶기
   runs.ts             실행 관리 (한 번에 하나, data/runs 저장, SSE 전달)
   runner.ts           Ego 안에서 도는 실행 스크립트 (실시간 화면 프레임, 단계별 스크린샷)
   executor.ts         단계 실행기 (테스트 있음)
@@ -94,7 +98,7 @@ src/
   components/         사이드바 레이아웃, 가상 화면, 실행 화면 본체, 작은 공용 부품
   lib/                서버 호출, 재생 시각 계산(테스트 있음), 재생 시계
   mocks/data.ts       소개 페이지 데모용 모의 데이터
-data/runs/            실행 기록 (git 제외)
+data/                 프로젝트·테스트(projects.json), 전체 실행(batches.json), 실행 기록(runs/) — git 제외
 ```
 
 참고: Ego는 화면 전송(`Page.startScreencast`)의 `Page.screencastFrameAck`를 막아서 프레임이 3장에서 멈춥니다. 그래서 실시간 화면은 CDP `Page.captureScreenshot`(JPEG)을 초당 약 4장 찍어 만듭니다.

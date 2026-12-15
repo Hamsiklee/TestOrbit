@@ -7,12 +7,14 @@ import type { RunnerEvent } from '../shared/run.ts'
 import { findDangerWords, isHttpUrl, stepError, type Step } from '../shared/steps.ts'
 import { egoVersion } from './ego.ts'
 import { generateSteps } from './generate.ts'
-import { applyEvent, currentRun, isBusy, listRuns, readRun, RUNS_DIR, startRun, type Listener } from './runs.ts'
+import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
+import { applyEvent, currentRun, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
 
 const PORT = Number(process.env.PORT) || 4317
 const DIST = join(import.meta.dirname, '..', 'dist')
 
 const ego = await egoVersion()
+await loadProjects()
 console.log(ego ? `Ego 브라우저 확인: ${ego}` : 'Ego 브라우저(ego-browser)를 찾지 못했습니다. 설치 전에는 테스트를 실행할 수 없습니다.')
 
 const types: Record<string, string> = {
@@ -54,8 +56,22 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 const local = (h?: string) => !h || /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?$/.test(h)
 function trusted(req: IncomingMessage) {
   if (!local(req.headers.host)) return false
-  return req.method !== 'POST' || (local(req.headers.origin) && req.headers['content-type']?.startsWith('application/json'))
+  if (req.method === 'GET') return true
+  return local(req.headers.origin) && (req.method !== 'POST' || !!req.headers['content-type']?.startsWith('application/json'))
 }
+
+/** 테스트 입력(제목·주소·단계) 검사. 문제가 없으면 정리된 값을 돌려준다 */
+function cleanTest(body: { title?: string; url?: string; steps?: Step[] }): { error: string } | { title: string; url: string; steps: Step[] } {
+  const steps = body.steps ?? []
+  if (!body.url || !isHttpUrl(body.url)) return { error: 'http:// 또는 https:// 주소만 테스트할 수 있습니다.' }
+  if (steps.length === 0 || steps.length > 50) return { error: '단계는 1~50개여야 합니다.' }
+  const bad = steps.findIndex((s) => stepError(s, body.url!))
+  if (bad >= 0) return { error: `${bad + 1}단계: ${stepError(steps[bad], body.url)}` }
+  const clean = steps.map(({ id, type, title, target, value }) => ({ id: String(id), type, title, target, value }))
+  return { title: body.title?.trim() || clean[0].title, url: body.url, steps: clean }
+}
+
+const busyError = '이미 실행 중인 테스트가 있습니다. 끝난 뒤 다시 실행하세요.'
 
 const safeName = /^[\w.-]+$/
 
@@ -79,7 +95,7 @@ createServer(async (req, res) => {
     }
 
     const route = `${req.method} /${parts.slice(1, 2).join('/')}`
-    if (route === 'GET /status') return json(res, 200, { ego, busy: isBusy() })
+    if (route === 'GET /status') return json(res, 200, { ego, busy: isBusy() || !!currentBatch() })
 
     if (route === 'POST /steps') {
       const { url: target, goal } = (await readBody(req)) as { url?: string; goal?: string }
@@ -88,23 +104,83 @@ createServer(async (req, res) => {
       return json(res, 200, { steps: await generateSteps(target, goal.trim()) })
     }
 
-    if (route === 'POST /runs') {
-      if (!ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
-      if (isBusy()) return json(res, 409, { error: '이미 실행 중인 테스트가 있습니다. 끝난 뒤 다시 실행하세요.' })
-      const body = (await readBody(req)) as { title?: string; url?: string; steps?: Step[]; confirmDanger?: boolean }
-      const steps = body.steps ?? []
-      if (!body.url || !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소만 테스트할 수 있습니다.' })
-      if (steps.length === 0 || steps.length > 50) return json(res, 400, { error: '단계는 1~50개여야 합니다.' })
-      const bad = steps.findIndex((s) => stepError(s, body.url!))
-      if (bad >= 0) return json(res, 400, { error: `${bad + 1}단계: ${stepError(steps[bad], body.url)}` })
-      if (findDangerWords(steps).length && body.confirmDanger !== true) return json(res, 400, { error: '위험할 수 있는 클릭 단계가 있어 확인이 필요합니다.' })
-      const clean = steps.map(({ id, type, title, target, value }) => ({ id: String(id), type, title, target, value }))
-      const record = await startRun({ title: body.title?.trim() || clean[0].title, url: body.url, steps: clean }, PORT).catch((e: Error) => e)
-      if (record instanceof Error) {
-        if (record.message === 'busy') return json(res, 409, { error: '이미 실행 중인 테스트가 있습니다.' })
-        throw record
+    if (route === 'GET /projects' && parts.length === 2) return json(res, 200, await listProjectViews())
+
+    if (route === 'POST /projects' && parts.length === 2) {
+      const body = (await readBody(req)) as { name?: string; url?: string }
+      if (!body.name?.trim()) return json(res, 400, { error: '프로젝트 이름을 적어 주세요.' })
+      if (!body.url || !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
+      return json(res, 201, await createProject({ name: body.name.trim(), url: body.url }))
+    }
+
+    if (parts[1] === 'projects' && parts[2]) {
+      const project = getProject(parts[2])
+      if (!project) return json(res, 404, { error: '프로젝트가 없습니다.' })
+      const sub = parts[3]
+
+      if (!sub) {
+        if (req.method === 'GET') return json(res, 200, await projectView(project.id))
+        if (req.method === 'DELETE') {
+          if (currentBatch()?.projectId === project.id) return json(res, 409, { error: '전체 실행이 끝난 뒤 지울 수 있습니다.' })
+          await deleteProject(project)
+          return json(res, 200, {})
+        }
+        if (req.method === 'POST') {
+          const body = (await readBody(req)) as { name?: string; url?: string }
+          if (body.url !== undefined && !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
+          await updateProject(project, { name: body.name?.trim() || undefined, url: body.url })
+          return json(res, 200, project)
+        }
       }
-      return json(res, 201, { id: record.id })
+
+      if (sub === 'run-all' && req.method === 'POST') {
+        if (!ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
+        if (isBusy() || currentBatch()) return json(res, 409, { error: busyError })
+        if (project.tests.length === 0) return json(res, 400, { error: '실행할 테스트가 없습니다.' })
+        const { confirmDanger } = (await readBody(req)) as { confirmDanger?: boolean }
+        const danger = project.tests.flatMap((t) => {
+          const words = findDangerWords(t.steps)
+          return words.length ? [{ testId: t.id, title: t.title, words }] : []
+        })
+        if (danger.length && confirmDanger !== true) return json(res, 400, { error: '위험할 수 있는 클릭 단계가 있어 확인이 필요합니다.', danger })
+        return json(res, 201, { id: (await startBatch(project, PORT)).id })
+      }
+
+      if (sub === 'stop' && req.method === 'POST') return json(res, 200, { stopped: await stopBatch() })
+
+      if (sub === 'tests' && req.method === 'POST' && !parts[4]) {
+        const input = cleanTest((await readBody(req)) as { title?: string; url?: string; steps?: Step[] })
+        if ('error' in input) return json(res, 400, input)
+        return json(res, 201, await createTest(project, input))
+      }
+
+      if (sub === 'tests' && parts[4]) {
+        const test = getTest(project, parts[4])
+        if (!test) return json(res, 404, { error: '테스트가 없습니다.' })
+        if (parts[5] === 'run' && req.method === 'POST') {
+          if (!ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
+          if (isBusy() || currentBatch()) return json(res, 409, { error: busyError })
+          const { confirmDanger } = (await readBody(req)) as { confirmDanger?: boolean }
+          const words = findDangerWords(test.steps)
+          if (words.length && confirmDanger !== true) return json(res, 400, { error: '위험할 수 있는 클릭 단계가 있어 확인이 필요합니다.', danger: [{ testId: test.id, title: test.title, words }] })
+          const record = await runTest(project, test, PORT).catch((e: Error) => e)
+          if (record instanceof Error) {
+            if (record.message === 'busy') return json(res, 409, { error: busyError })
+            throw record
+          }
+          return json(res, 201, { id: record.id })
+        }
+        if (!parts[5] && req.method === 'POST') {
+          const input = cleanTest((await readBody(req)) as { title?: string; url?: string; steps?: Step[] })
+          if ('error' in input) return json(res, 400, input)
+          await updateTest(test, input)
+          return json(res, 200, test)
+        }
+        if (!parts[5] && req.method === 'DELETE') {
+          await deleteTest(project, test)
+          return json(res, 200, {})
+        }
+      }
     }
 
     if (route === 'GET /runs' && parts.length === 2) return json(res, 200, await listRuns())

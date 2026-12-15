@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { runFileUrl } from '../lib/api'
 import { activeStepAt, formatClock, frameAt, stepStatusAt, totalSec } from '../lib/timeline'
 import type { LogLine, RunDetail, TestStep } from '../types'
-import { StatusBadge } from './ui'
+import { StatusBadge, StepNode } from './ui'
 import { VirtualScreen } from './VirtualScreen'
 
 /** finished: 실행이 끝났는지. 정하지 않으면 모의 재생처럼 마지막 단계 끝 시각으로 판단한다 */
@@ -22,17 +22,17 @@ export function RunView({ run, t, finished = t >= totalSec(run.steps) }: { run: 
           frame={active.frame}
           image={frame && runFileUrl(run.id, 'frames', frame.file)}
           click={activeRunning ? active.click : undefined}
-          overlay={
-            <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-full bg-void/85 px-3 py-1.5 text-[13px] font-medium text-ink">
+          badge={
+            <div className="flex h-7 shrink-0 items-center gap-2 rounded-md border border-line bg-void/70 px-2.5 text-caption font-medium text-ink">
               {finished ? (
                 <span className="text-mute">녹화 끝</span>
               ) : (
                 <>
-                  <span className="rec-dot size-2 rounded-full bg-fail" aria-hidden="true" />
+                  <span className="rec-dot size-1.5 rounded-full bg-fail" aria-hidden="true" />
                   REC
                 </>
               )}
-              <span className="font-mono text-[12px] text-ink-2 tabular-nums">{formatClock(t)}</span>
+              <span className="text-ink-2 tabular-nums">{formatClock(t)}</span>
             </div>
           }
         />
@@ -50,10 +50,10 @@ export function StepList({ steps, t, onSelect, selectedId }: { steps: TestStep[]
         const highlight = status === 'running' || s.id === selectedId
         const body = (
           <>
-            <span className="w-5 pt-0.5 text-right font-mono text-[12px] text-mute tabular-nums">{i + 1}</span>
-            <span className="min-w-0 flex-1">
-              <span className={`block text-[14px] leading-snug ${status === 'pending' ? 'text-ink-2' : 'text-ink'}`}>{s.title}</span>
-              <span className="mt-0.5 block font-mono text-[11.5px] text-mute tabular-nums">{s.startSec === undefined ? '--:--' : formatClock(s.startSec)}</span>
+            <StepNode index={i} status={status} />
+            <span className="min-w-0 flex-1 pt-0.5">
+              <span className={`block text-body leading-snug ${status === 'pending' ? 'text-ink-2' : 'text-ink'}`}>{s.title}</span>
+              <span className="mt-0.5 block text-caption text-mute tabular-nums">{s.startSec === undefined ? '--:--' : formatClock(s.startSec)}</span>
             </span>
             <StatusBadge status={status} />
           </>
@@ -61,8 +61,11 @@ export function StepList({ steps, t, onSelect, selectedId }: { steps: TestStep[]
         const cls = `flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-200 ${
           highlight ? 'border-sun/40 bg-sun/[0.06]' : 'border-transparent'
         }`
+        // 다음 단계까지 잇는 세로선. 지나온 구간은 그 단계의 결과 색으로 남는다
+        const trail = status === 'passed' ? 'bg-pass/40' : status === 'failed' ? 'bg-fail/40' : 'bg-line-strong'
         return (
-          <li key={s.id}>
+          <li key={s.id} className="relative">
+            {i < steps.length - 1 && <span className={`absolute top-[39px] -bottom-[13px] left-[24.5px] w-px transition-colors duration-300 ${trail}`} aria-hidden="true" />}
             {onSelect ? (
               <button type="button" onClick={() => onSelect(s)} className={`${cls} hover:bg-raised`} aria-label={`${i + 1}단계 ${s.title}, ${formatClock(s.startSec ?? 0)}로 이동`}>
                 {body}
@@ -88,10 +91,10 @@ function LogPanel({ logs, t }: { logs: LogLine[]; t: number }) {
   }, [visible.length])
 
   return (
-    <div ref={ref} className="h-[132px] overflow-y-auto rounded-xl border border-line bg-deck px-4 py-3" aria-label="실시간 로그" role="log">
-      {visible.length === 0 && <div className="text-[13px] text-mute">브라우저를 준비하고 있습니다.</div>}
+    <div ref={ref} className="h-[132px] overflow-y-auto rounded-xl border border-line bg-deck px-4 py-3 shadow-[inset_0_1px_3px_rgb(0_0_0/0.4)]" aria-label="실시간 로그" role="log">
+      {visible.length === 0 && <div className="text-meta text-mute">브라우저를 준비하고 있습니다.</div>}
       {visible.map((l, i) => (
-        <div key={i} className="flex gap-3 font-mono text-[12px] leading-[1.7]">
+        <div key={i} className="flex gap-3 font-mono text-caption leading-[1.7]">
           <span className="shrink-0 text-mute tabular-nums">{formatClock(l.atSec)}</span>
           <span className={levelColor[l.level]}>{l.text}</span>
         </div>
@@ -115,7 +118,7 @@ export function StepProgress({ steps, t }: { steps: TestStep[]; t: number }) {
           return <span key={s.id} className={`h-1.5 w-6 rounded-full transition-colors duration-200 ${color}`} />
         })}
       </div>
-      <span className="text-[13px] whitespace-nowrap text-ink-2 tabular-nums">
+      <span className="text-meta whitespace-nowrap text-ink-2 tabular-nums">
         {done} / {steps.length} 단계
       </span>
     </div>
