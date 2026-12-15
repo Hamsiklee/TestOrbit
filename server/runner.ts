@@ -8,6 +8,7 @@ import { humanGate, humanGateMessages, runStep, StepFailure, type EgoPage } from
 interface RunnerPage extends EgoPage {
   cdp(method: string, params?: object, opts?: { timeout?: number }): Promise<{ data?: string }>
   screenshot(opts: { path: string }): Promise<string>
+  snapshot(): Promise<string>
 }
 interface EgoTask {
   page(label: string): RunnerPage
@@ -77,7 +78,12 @@ try {
     send({ type: 'step', index, startSec, durationSec: Math.max(0.1, Math.round((sec() - startSec) * 10) / 10), result, screenshot })
     if (failure) {
       log('error', `실패: ${failure.message}`)
-      send({ type: 'failure', failure: { stepId: step.id, message: failure.message, expected: failure.expected, actual: failure.actual } })
+      // 실패 시점의 페이지 구조를 남겨 "원인 찾기"가 읽게 한다. 못 찍어도 실행 결과에는 영향 없음
+      const snapshot = await page
+        .snapshot()
+        .then((s) => writeFile(`${cfg.dir}/failure-snapshot.txt`, s, 'utf8').then(() => 'failure-snapshot.txt'))
+        .catch(() => undefined)
+      send({ type: 'failure', failure: { stepId: step.id, message: failure.message, expected: failure.expected, actual: failure.actual, snapshot } })
       break
     }
   }

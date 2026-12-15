@@ -26,6 +26,20 @@ export interface RunFailure {
   message: string
   expected?: string
   actual?: string
+  /** 실패 시점 페이지 접근성 스냅숏 파일 이름 (실행 폴더 안) */
+  snapshot?: string
+}
+
+/** "원인 찾기" 결과. 이 PC의 Claude Code가 소스 폴더를 읽고 낸 추정 */
+export interface RunAnalysis {
+  /** app: 앱이 깨짐, test: 테스트가 옛 것, unknown: 판단 못 함 */
+  kind: 'app' | 'test' | 'unknown'
+  cause: string
+  fix: string
+  /** 소스 폴더 기준 상대 경로 */
+  locations: { file: string; line?: number; note: string }[]
+  readFiles: string[]
+  createdAt: string
 }
 
 export interface Frame {
@@ -52,6 +66,7 @@ export interface RunRecord {
   logs: LogLine[]
   frames: Frame[]
   failure?: RunFailure
+  analysis?: RunAnalysis
 }
 
 /** 실행기(Ego 안에서 도는 runner.ts) → 서버 */

@@ -73,11 +73,11 @@ npm.cmd run dev      # 화면 개발 서버 http://localhost:5180 (/api 는 4317
 | --- | --- | --- |
 | `#/` | 소개 페이지 | TestOrbit 설명. 모의 데모 실행이 재생됩니다. |
 | `#/app` | 프로젝트 목록 | 프로젝트 카드(테스트 수, 성공·실패 수, 마지막 실행). 새 프로젝트 만들기. |
-| `#/app/projects/:pid` | 프로젝트 | 테스트 목록(번호, 마지막 결과, 단계 수). 전체 실행(순서대로 하나씩, 실패해도 계속, 멈추기)과 결과 요약. |
+| `#/app/projects/:pid` | 프로젝트 | 테스트 목록(번호, 마지막 결과, 단계 수), 줄 끝 화살표로 순서 바꾸기(전체 실행 차례). 전체 실행(순서대로 하나씩, 실패해도 계속, 멈추기)과 결과 요약. 프로젝트 설정(이름·주소·소스 폴더, 주소를 바꾸면 테스트 주소도 따라감). |
 | `#/app/projects/:pid/tests/new`, `…/:tid/edit` | 테스트 만들기·편집 | 이름, 시작 주소, "무엇을 테스트할까요?", AI 단계 생성, 단계 편집과 직접 작성, 저장. |
 | `#/app/projects/:pid/tests/:tid` | 테스트 | 단계 목록, 이 테스트의 실행 기록, 실행·편집·삭제. |
 | `#/app/runs/:id/live` | 실행 화면 | 단계 진행 상황, 오른쪽 실시간 Ego 화면, 아래 로그 (SSE로 받음). |
-| `#/app/runs/:id/result` | 실행 결과 | 성공/실패, 녹화 재생(플립북), 단계 타임라인, 실패 상세와 스크린샷, 다시 실행. |
+| `#/app/runs/:id/result` | 실행 결과 | 성공/실패, 녹화 재생(플립북), 단계 타임라인, 실패 상세와 스크린샷, 다시 실행. 실패했고 프로젝트에 소스 폴더가 있으면 "원인 찾기": 이 PC의 Claude Code가 소스를 읽기만 하고(`--restricted`) 종류(앱이 깨짐/테스트가 옛 것)·원인·고칠 파일:줄·방법을 적어 줍니다. 소스는 고치지 않습니다. |
 | `#/app/history` | 실행 기록 | `data/runs`의 실행 목록. 전체/성공/실패로 거르고, 전체 실행은 묶음 머리글 아래 모입니다. |
 | `#/app/settings` | 설정 | Ego 연결 상태, AI 생성 방식, 저장 위치 안내. |
 
@@ -86,7 +86,8 @@ npm.cmd run dev      # 화면 개발 서버 http://localhost:5180 (/api 는 4317
 ```
 shared/               화면과 서버가 같이 쓰는 프로젝트·테스트·실행 기록 모양, 단계 검사, 위험 단어 검사
 server/
-  index.ts            로컬 서버 (node:http): /api/status, /api/steps, /api/projects…, /api/runs, SSE, 빌드된 화면
+  index.ts            로컬 서버 (node:http): /api/status, /api/steps, /api/projects…(order, 설정), /api/runs, /api/runs/:id/analyze, SSE, 빌드된 화면
+  analyze.ts          실패 원인 분석 (claude -p --restricted, 읽기 도구만)
   projects.ts         프로젝트·테스트 저장(data/projects.json), 전체 실행(data/batches.json), 기존 기록 자동 묶기
   runs.ts             실행 관리 (한 번에 하나, data/runs 저장, SSE 전달)
   runner.ts           Ego 안에서 도는 실행 스크립트 (실시간 화면 프레임, 단계별 스크린샷)

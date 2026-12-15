@@ -62,7 +62,7 @@ export function Landing() {
           <Link to="/app" className={`${ctaPrimary} mt-10`}>
             시작하기
           </Link>
-          <p className="mt-16 text-[13px] text-mute">TestOrbit, 2026. 화면 시안이며 모든 실행 데이터는 모의 데이터입니다.</p>
+          <p className="mt-16 text-[13px] text-mute">TestOrbit, 2026. 이 페이지의 실행 화면은 예시입니다.</p>
         </div>
       </footer>
     </div>
@@ -85,7 +85,7 @@ function Hero() {
             <span className="block">AI 테스트 앱</span>
           </h1>
           <p className="mt-5 max-w-[40ch] text-[17px] lg:mt-6 lg:text-[18px] leading-relaxed text-ink-2">
-            확인하고 싶은 흐름을 한국어로 적으면 Claude가 테스트 단계를 만들고, Playwright가 Chrome이나 Edge에서 실행합니다. 실행 과정은 가상 화면으로 보고 영상으로 남깁니다.
+            확인하고 싶은 흐름을 한국어로 적으면 Claude가 테스트 단계를 만들고, Ego 브라우저가 실제 사이트에서 실행합니다. 실행 과정은 실시간 화면으로 보고 녹화로 남깁니다.
           </p>
           <div className="mt-7 flex flex-wrap gap-3 lg:mt-9">
             <Link to="/app" className={ctaPrimary}>
@@ -95,7 +95,7 @@ function Hero() {
               작동 방식 보기
             </button>
           </div>
-          <p className="mt-6 text-[14px] text-mute lg:mt-8">2026년 12월 현재 화면 시안 단계입니다. 실행 데이터는 모의 데이터입니다.</p>
+          <p className="mt-6 text-[14px] text-mute lg:mt-8">이 PC에서 도는 로컬 앱입니다. API 키 없이 Claude Code와 Ego 브라우저를 씁니다.</p>
         </div>
 
         <div className="enter enter-late min-w-0 lg:col-span-7">
@@ -134,7 +134,7 @@ function HowItWorks() {
   const stages = [
     { title: '흐름을 문장으로 적기', body: '대상 URL과 확인할 내용을 평소 말하듯 적습니다. 무엇이 보여야 성공인지 함께 적으면 됩니다.' },
     { title: '만들어진 단계 검토', body: 'Claude가 클릭, 입력, 확인 단계로 나눈 초안을 실행 전에 읽어 보고 순서를 확인합니다.' },
-    { title: '브라우저에서 실행', body: 'Playwright가 Chrome이나 Edge를 열어 단계를 수행하고, 화면과 로그를 실시간으로 보여 줍니다.' },
+    { title: '브라우저에서 실행', body: 'Ego 브라우저가 대상 사이트를 열어 단계를 수행하고, 화면과 로그를 실시간으로 보여 줍니다.' },
   ]
   return (
     <section id="how" className="lp-section" aria-labelledby="how-title">
@@ -182,8 +182,8 @@ function Results() {
   const failedStep = demoRun.steps.find((s) => s.id === failure.stepId)!
   const points = [
     { title: '녹화 영상과 단계 연결', body: '타임라인에서 단계를 누르면 영상이 그 순간으로 이동합니다.' },
-    { title: 'Trace 저장', body: 'Playwright Trace로 각 단계의 DOM과 네트워크를 다시 열어 봅니다.' },
-    { title: 'AI 분석', body: '실패 시점의 화면과 로그를 읽고 추정 원인과 수정 방향을 적어 줍니다.' },
+    { title: '프로젝트 전체 실행', body: '현업에 넘기기 전에 프로젝트의 테스트를 순서대로 한 번에 돌립니다. 실패해도 끝까지 갑니다.' },
+    { title: 'AI 분석', body: '실패하면 소스 폴더를 읽고 추정 원인과 고칠 파일·줄을 알려 줍니다. 소스는 고치지 않습니다.' },
   ]
   return (
     <section id="results" className="lp-section" aria-labelledby="results-title">
@@ -192,7 +192,7 @@ function Results() {
           <VirtualScreen url={demoRun.url} frame={failedStep.frame} />
           <Panel className="p-5">
             <h3 className="text-[15px] font-semibold">AI 분석: {failedStep.title}</h3>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{failure.analysis!.cause}</p>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{demoRun.analysis!.cause}</p>
           </Panel>
         </div>
         <div className="order-1 lg:order-2 lg:col-span-7">

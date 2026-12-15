@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ProjectView, TestSummary } from '../../shared/project.ts'
+import { ProjectSettingsForm } from '../components/ProjectSettingsForm'
 import { Crumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
 import { btn } from '../components/styles'
@@ -20,6 +21,7 @@ export function Project() {
   const [starting, setStarting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY))
+  const [settings, setSettings] = useState(false)
 
   const batch = view?.batch
   const batchRunning = batch?.status === 'running'
@@ -66,6 +68,18 @@ export function Project() {
     setView(await api<ProjectView>(`/projects/${pid}`))
   }
 
+  /** 테스트 i번을 위(-1)나 아래(1)로. 전체 실행 차례도 같이 바뀐다 */
+  async function move(i: number, dir: -1 | 1) {
+    const ids = view!.tests.map((t) => t.id)
+    ;[ids[i], ids[i + dir]] = [ids[i + dir], ids[i]]
+    try {
+      await api(`/projects/${pid}/order`, { testIds: ids })
+      setView(await api<ProjectView>(`/projects/${pid}`))
+    } catch (e) {
+      setNotice((e as Error).message)
+    }
+  }
+
   if (error) return <p role="alert" className="text-body text-fail">{error}</p>
   if (!view) return <Loading>프로젝트를 불러오는 중입니다.</Loading>
 
@@ -91,6 +105,9 @@ export function Project() {
             </>
           ) : (
             <>
+              <button type="button" className={btn.secondary} onClick={() => setSettings((s) => !s)}>
+                프로젝트 설정
+              </button>
               <Link to={`/app/projects/${pid}/tests/new`} className={btn.secondary}>
                 테스트 추가
               </Link>
@@ -119,15 +136,28 @@ export function Project() {
         />
       )}
 
+      {settings && (
+        <Panel className="p-6">
+          <ProjectSettingsForm
+            project={view}
+            onSaved={async () => {
+              setSettings(false)
+              setView(await api<ProjectView>(`/projects/${pid}`))
+            }}
+            onCancel={() => setSettings(false)}
+          />
+        </Panel>
+      )}
+
       <Panel className="p-4">
         <h3 className="px-3 text-body font-semibold">테스트 {view.tests.length}</h3>
-        <p className="mt-0.5 px-3 text-meta text-mute">전체 실행은 번호 순서대로 돕니다.</p>
+        <p className="mt-0.5 px-3 text-meta text-mute">전체 실행은 번호 순서대로 돕니다. 줄 끝의 화살표로 순서를 바꿉니다.</p>
         <ol className="mt-3 flex flex-col">
           {view.tests.map((t, i) => {
             const state = testState(t, runningId)
             return (
-              <li key={t.id}>
-                <Link to={`/app/projects/${pid}/tests/${t.id}`} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:bg-raised/60 ${queued?.has(t.id) ? 'opacity-50' : ''}`}>
+              <li key={t.id} className="group flex items-center gap-1">
+                <Link to={`/app/projects/${pid}/tests/${t.id}`} className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:bg-raised/60 ${queued?.has(t.id) ? 'opacity-50' : ''}`}>
                   <span className="w-4 shrink-0 text-right text-caption text-mute tabular-nums">{i + 1}</span>
                   <TestDot state={state} />
                   <span className="min-w-0 flex-1">
@@ -137,6 +167,24 @@ export function Project() {
                   <span className="hidden text-caption text-mute tabular-nums sm:block">단계 {t.steps.length}</span>
                   <TestBadge state={state} />
                 </Link>
+                {/* 순서 바꾸기. 마우스를 올리거나 포커스하면 보인다 */}
+                <span className="flex shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                  {([-1, 1] as const).map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      aria-label={`${i + 1}번 ${dir < 0 ? '위로' : '아래로'}`}
+                      title={batchRunning ? '전체 실행이 끝난 뒤 바꿀 수 있습니다' : undefined}
+                      disabled={batchRunning || (dir < 0 ? i === 0 : i === view.tests.length - 1)}
+                      onClick={() => move(i, dir)}
+                      className="flex size-7 items-center justify-center rounded-md text-mute transition-colors hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+                    >
+                      <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {dir < 0 ? <path d="M4 10l4-4 4 4" /> : <path d="M4 6l4 4 4-4" />}
+                      </svg>
+                    </button>
+                  ))}
+                </span>
               </li>
             )
           })}

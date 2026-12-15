@@ -1,7 +1,7 @@
 // 화면이 쓰는 데이터 모양. 실행 기록의 원본 모양은 shared/run.ts(서버와 같이 씀)에 있다.
-import type { Frame, LogLine, RunFailure, RunStatus, StepResult } from '../shared/run.ts'
+import type { Frame, LogLine, RunAnalysis, RunFailure, RunStatus, StepResult } from '../shared/run.ts'
 
-export type { Frame, LogLine, RunStatus }
+export type { Frame, LogLine, RunAnalysis, RunStatus }
 export type StepStatus = 'pending' | 'running' | 'passed' | 'failed'
 
 /** 소개 페이지의 모의 화면 종류 (실제 실행은 Ego 화면 프레임을 쓴다) */
@@ -41,6 +41,7 @@ export interface RunDetail extends RunSummary {
   steps: TestStep[]
   logs: LogLine[]
   frames?: Frame[]
-  /** analysis는 소개 페이지 모의 데이터에만 있다 */
-  failure?: RunFailure & { analysis?: { cause: string; fix: string } }
+  failure?: RunFailure
+  /** "원인 찾기" 결과. 소개 페이지 모의 데이터는 예시 값 */
+  analysis?: RunAnalysis
 }

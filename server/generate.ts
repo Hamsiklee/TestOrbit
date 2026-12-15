@@ -62,14 +62,18 @@ title은 사람이 읽을 짧은 한국어 문장. 목표의 결과를 expectTex
 ${snapshot.slice(0, 15000)}`
 }
 
-/** claude -p 를 도구 없이 실행해 구조화된 결과(structured_output)를 받는다 */
-function askClaude(text: string): Promise<unknown> {
+/**
+ * claude -p 를 실행해 구조화된 결과(structured_output)를 받는다.
+ * tools가 비면 도구 없이 돈다. restricted면 사용자·프로젝트 설정과 훅을 무시하고 파일 도구를 cwd 안으로 가둔다
+ */
+export function askClaude(text: string, opts: { schema: object; tools: string[]; cwd: string; timeoutMs: number; restricted?: boolean }): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(schema), '--tools', '', '--strict-mcp-config', '--no-session-persistence']
-    const child = spawn('claude', args, { cwd: tmpdir(), windowsHide: true })
+    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(opts.schema), '--tools', opts.tools.join(','), '--strict-mcp-config', '--no-session-persistence']
+    if (opts.restricted) args.push('--restricted')
+    const child = spawn('claude', args, { cwd: opts.cwd, windowsHide: true })
     let out = ''
     let err = ''
-    const timer = setTimeout(() => child.kill(), 180000)
+    const timer = setTimeout(() => child.kill(), opts.timeoutMs)
     child.stdout.on('data', (d) => (out += d))
     child.stderr.on('data', (d) => (err += d))
     child.on('error', (e) => reject(new Error(`claude 실행 실패: ${e.message}`)))
@@ -89,6 +93,6 @@ function askClaude(text: string): Promise<unknown> {
 
 export async function generateSteps(url: string, goal: string): Promise<Step[]> {
   const snapshot = await pageSnapshot(url).catch((e: Error) => `(스냅숏을 찍지 못했습니다: ${e.message.slice(0, 200)})`)
-  const out = (await askClaude(prompt(url, goal, snapshot))) as { steps: Omit<Step, 'id'>[] }
+  const out = (await askClaude(prompt(url, goal, snapshot), { schema, tools: [], cwd: tmpdir(), timeoutMs: 180000 })) as { steps: Omit<Step, 'id'>[] }
   return out.steps.map((s, i) => ({ id: `s${i + 1}`, type: s.type, title: s.title, target: s.target || undefined, value: s.value || undefined }))
 }

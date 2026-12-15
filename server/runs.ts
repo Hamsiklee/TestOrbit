@@ -147,6 +147,6 @@ export async function listRuns() {
   const runs = await Promise.all(ids.map(readRun))
   return runs
     .filter((r): r is RunRecord => r !== null)
-    .map(({ steps: _s, logs: _l, frames: _f, failure: _x, ...summary }) => summary)
+    .map(({ steps: _s, logs: _l, frames: _f, failure: _x, analysis: _a, ...summary }) => summary)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }

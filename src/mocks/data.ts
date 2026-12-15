@@ -44,11 +44,15 @@ export const demoRun: RunDetail = {
     message: '장바구니 수량 배지가 0에서 바뀌지 않았습니다.',
     expected: "cart-count = '1'",
     actual: "cart-count = '0'",
-    analysis: {
-      cause:
-        '담기 요청은 성공했고 완료 안내도 떴지만, 헤더의 수량 배지는 페이지를 새로 불러올 때만 다시 그려집니다. 담기 응답 뒤 배지를 갱신하는 이벤트가 발생하지 않은 것으로 보입니다.',
-      fix: '장바구니 담기 성공 응답에서 헤더 수량 상태를 갱신하도록 수정하세요. 테스트만 고친다면 배지 확인 전에 page.reload()를 넣을 수 있지만, 실제 사용자도 같은 문제를 겪으므로 앱 수정을 권합니다.',
-    },
+  },
+  analysis: {
+    kind: 'app',
+    cause:
+      '담기 요청은 성공했고 완료 안내도 떴지만, 헤더의 수량 배지는 페이지를 새로 불러올 때만 다시 그려집니다. 담기 응답 뒤 배지를 갱신하는 이벤트가 발생하지 않은 것으로 보입니다.',
+    fix: '장바구니 담기 성공 응답에서 헤더 수량 상태를 갱신하도록 수정하세요. 테스트만 고친다면 배지 확인 전에 page.reload()를 넣을 수 있지만, 실제 사용자도 같은 문제를 겪으므로 앱 수정을 권합니다.',
+    locations: [{ file: 'src/components/Header.tsx', line: 42, note: '장바구니 수량 배지' }],
+    readFiles: ['src/components/Header.tsx', 'src/api/cart.ts'],
+    createdAt: '2026-12-15T05:40:00.000Z',
   },
 }
 

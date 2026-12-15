@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BatchRecord, Project, ProjectView, TestCase } from '../shared/project.ts'
+import { reorderedTests, retargetTests, type BatchRecord, type Project, type ProjectView, type TestCase } from '../shared/project.ts'
 import type { Step } from '../shared/steps.ts'
 import { isBusy, listRuns, readRun, saveRun, startRun, stopRun, waitForRun } from './runs.ts'
 
@@ -87,16 +87,35 @@ export async function projectView(id: string) {
   return p ? view(p) : null
 }
 
-export async function createProject(input: { name: string; url: string }) {
+export async function createProject(input: { name: string; url: string; sourceDir?: string }) {
   const p: Project = { id: newId('p'), name: input.name, url: input.url, createdAt: now(), tests: [] }
+  if (input.sourceDir) p.sourceDir = input.sourceDir
   projects.push(p)
   await saveProjects()
   return p
 }
 
-export async function updateProject(p: Project, patch: { name?: string; url?: string }) {
-  Object.assign(p, patch)
+/** 주소가 바뀌면 테스트 주소도 따라간다. 바뀐 테스트 수를 돌려준다. sourceDir가 null이면 지운다 */
+export async function updateProject(p: Project, patch: { name?: string; url?: string; sourceDir?: string | null }) {
+  let retargeted = 0
+  if (patch.name) p.name = patch.name
+  if (patch.url && patch.url !== p.url) {
+    retargeted = retargetTests(p.tests, p.url, patch.url)
+    p.url = patch.url
+  }
+  if (patch.sourceDir === null) delete p.sourceDir
+  else if (patch.sourceDir) p.sourceDir = patch.sourceDir
   await saveProjects()
+  return retargeted
+}
+
+/** 전체 실행 차례이기도 한 테스트 순서. ids가 순열이 아니면 false */
+export async function reorderTests(p: Project, ids: string[]) {
+  const next = reorderedTests(p.tests, ids)
+  if (!next) return false
+  p.tests = next
+  await saveProjects()
+  return true
 }
 
 export async function deleteProject(p: Project) {

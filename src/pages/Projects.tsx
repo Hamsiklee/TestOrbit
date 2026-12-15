@@ -15,6 +15,7 @@ export function Projects() {
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('http://localhost:5173')
+  const [sourceDir, setSourceDir] = useState('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -32,7 +33,7 @@ export function Projects() {
     setSaving(true)
     setFormError(null)
     try {
-      const p = await api<{ id: string }>('/projects', { name, url })
+      const p = await api<{ id: string }>('/projects', { name, url, sourceDir })
       navigate(`/app/projects/${p.id}`)
     } catch (err) {
       setFormError((err as Error).message)
@@ -57,7 +58,7 @@ export function Projects() {
 
       {open && (
         <Panel className="p-6">
-          <form onSubmit={handleCreate} noValidate className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <form onSubmit={handleCreate} noValidate className="grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
             <div>
               <label htmlFor="p-name" className="mb-2 block text-body font-medium text-ink-2">
                 프로젝트 이름
@@ -70,6 +71,12 @@ export function Projects() {
               </label>
               <input id="p-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://localhost:5173" className={`${field} h-11 font-mono text-body`} />
             </div>
+            <div>
+              <label htmlFor="p-dir" className="mb-2 block text-body font-medium text-ink-2">
+                소스 폴더 <span className="font-normal text-mute">(선택)</span>
+              </label>
+              <input id="p-dir" value={sourceDir} onChange={(e) => setSourceDir(e.target.value)} placeholder="예: C:\work\my-site" className={`${field} h-11 font-mono text-body`} />
+            </div>
             <div className="flex gap-2">
               <button type="submit" className={btn.primary} disabled={saving || !name.trim()}>
                 {saving ? '만드는 중…' : '만들기'}
@@ -81,7 +88,7 @@ export function Projects() {
               )}
             </div>
             {formError && (
-              <p role="alert" className="text-meta text-fail md:col-span-3">
+              <p role="alert" className="text-meta text-fail md:col-span-4">
                 {formError}
               </p>
             )}

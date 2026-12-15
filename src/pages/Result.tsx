@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router'
+import type { ProjectView } from '../../shared/project.ts'
+import { FailureAnalysis } from '../components/FailureAnalysis'
 import { RunCrumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
 import { StepList } from '../components/RunView'
@@ -21,11 +23,16 @@ export function Result() {
   }, [id])
   if (run === 'missing') return <RunNotFound />
   if (!run) return <Loading>실행 기록을 불러오는 중입니다.</Loading>
-  return <ResultBody key={run.id} run={run} />
+  return <ResultBody key={run.id} run={run} onChange={setRun} />
 }
 
-function ResultBody({ run }: { run: RunDetail }) {
+function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail) => void }) {
   const runner = useRunTest(run.projectId, run.testId)
+  // "원인 찾기"에 필요한 소스 폴더. 프로젝트가 없거나 못 읽으면 안내만 보인다
+  const [sourceDir, setSourceDir] = useState<string | undefined>()
+  useEffect(() => {
+    if (run.projectId && run.status === 'failed') api<ProjectView>(`/projects/${run.projectId}`).then((p) => setSourceDir(p.sourceDir), () => {})
+  }, [run.projectId, run.status])
   const total = run.durationSec
   const player = usePlayback(total)
   const current = activeStepAt(run.steps, player.t)
@@ -151,22 +158,7 @@ function ResultBody({ run }: { run: RunDetail }) {
                 </div>
               </dl>
             )}
-            {run.failure.analysis && (
-              <div className="mt-6 border-t border-line pt-5">
-                <h3 className="flex items-center gap-2 text-body font-semibold">
-                  <svg viewBox="0 0 20 20" className="size-[18px] text-sun" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                    <circle cx="10" cy="10" r="3" fill="currentColor" stroke="none" />
-                    <ellipse cx="10" cy="10" rx="8.5" ry="3.6" transform="rotate(-24 10 10)" />
-                  </svg>
-                  AI 분석
-                </h3>
-                <h4 className="mt-4 text-body font-medium text-ink-2">추정 원인</h4>
-                <p className="mt-1 text-body leading-relaxed">{run.failure.analysis.cause}</p>
-                <h4 className="mt-5 text-body font-medium text-ink-2">수정 제안</h4>
-                <p className="mt-1 text-body leading-relaxed">{run.failure.analysis.fix}</p>
-                <p className="mt-5 text-caption text-mute">AI 분석은 추정입니다. 녹화와 Trace로 직접 확인한 뒤 수정하세요.</p>
-              </div>
-            )}
+            <FailureAnalysis run={run} sourceDir={sourceDir} onAnalyzed={(a) => onChange({ ...run, analysis: a })} />
           </div>
           <figure className="min-w-0">
             <figcaption className="mb-2 text-meta text-mute">실패 시점 스크린샷</figcaption>

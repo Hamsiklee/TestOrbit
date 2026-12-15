@@ -2,12 +2,13 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { extname, join } from 'node:path'
+import { extname, isAbsolute, join } from 'node:path'
 import type { RunnerEvent } from '../shared/run.ts'
 import { findDangerWords, isHttpUrl, stepError, type Step } from '../shared/steps.ts'
+import { analyzeRun } from './analyze.ts'
 import { egoVersion } from './ego.ts'
 import { generateSteps } from './generate.ts'
-import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
+import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, reorderTests, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
 import { applyEvent, currentRun, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
 
 const PORT = Number(process.env.PORT) || 4317
@@ -26,6 +27,7 @@ const types: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
 }
 
 function json(res: ServerResponse, status: number, body: unknown) {
@@ -73,6 +75,13 @@ function cleanTest(body: { title?: string; url?: string; steps?: Step[] }): { er
 
 const busyError = '이미 실행 중인 테스트가 있습니다. 끝난 뒤 다시 실행하세요.'
 
+/** 소스 폴더 검사. 문제가 있으면 그 이유를 돌려준다 */
+async function sourceDirError(dir: string) {
+  if (!isAbsolute(dir)) return '소스 폴더는 절대 경로여야 합니다.'
+  const s = await stat(dir).catch(() => null)
+  return s?.isDirectory() ? null : '폴더를 찾을 수 없습니다.'
+}
+
 const safeName = /^[\w.-]+$/
 
 createServer(async (req, res) => {
@@ -107,10 +116,13 @@ createServer(async (req, res) => {
     if (route === 'GET /projects' && parts.length === 2) return json(res, 200, await listProjectViews())
 
     if (route === 'POST /projects' && parts.length === 2) {
-      const body = (await readBody(req)) as { name?: string; url?: string }
+      const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string }
       if (!body.name?.trim()) return json(res, 400, { error: '프로젝트 이름을 적어 주세요.' })
       if (!body.url || !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
-      return json(res, 201, await createProject({ name: body.name.trim(), url: body.url }))
+      const sourceDir = body.sourceDir?.trim() || undefined
+      const dirError = sourceDir && (await sourceDirError(sourceDir))
+      if (dirError) return json(res, 400, { error: dirError })
+      return json(res, 201, await createProject({ name: body.name.trim(), url: body.url, sourceDir }))
     }
 
     if (parts[1] === 'projects' && parts[2]) {
@@ -126,11 +138,22 @@ createServer(async (req, res) => {
           return json(res, 200, {})
         }
         if (req.method === 'POST') {
-          const body = (await readBody(req)) as { name?: string; url?: string }
+          const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string }
           if (body.url !== undefined && !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
-          await updateProject(project, { name: body.name?.trim() || undefined, url: body.url })
-          return json(res, 200, project)
+          // sourceDir: 안 보내면 그대로, 빈 문자열이면 지움
+          const sourceDir = body.sourceDir === undefined ? undefined : body.sourceDir.trim() || null
+          const dirError = sourceDir && (await sourceDirError(sourceDir))
+          if (dirError) return json(res, 400, { error: dirError })
+          const retargeted = await updateProject(project, { name: body.name?.trim() || undefined, url: body.url, sourceDir })
+          return json(res, 200, { project, retargeted })
         }
+      }
+
+      if (sub === 'order' && req.method === 'POST') {
+        if (currentBatch()?.projectId === project.id) return json(res, 409, { error: '전체 실행이 끝난 뒤 바꿀 수 있습니다.' })
+        const { testIds } = (await readBody(req)) as { testIds?: unknown }
+        if (!Array.isArray(testIds) || !(await reorderTests(project, testIds.map(String)))) return json(res, 400, { error: '테스트 목록이 맞지 않습니다.' })
+        return json(res, 200, { project })
       }
 
       if (sub === 'run-all' && req.method === 'POST') {
@@ -185,10 +208,21 @@ createServer(async (req, res) => {
 
     if (route === 'GET /runs' && parts.length === 2) return json(res, 200, await listRuns())
 
+    // 실패 원인 찾기: 프로젝트에 소스 폴더가 있어야 한다. 실행기와 무관하므로 다른 실행 중에도 된다
+    if (req.method === 'POST' && parts[1] === 'runs' && parts[2] && parts[3] === 'analyze' && safeName.test(parts[2])) {
+      const record = await readRun(parts[2])
+      if (!record) return json(res, 404, { error: '실행 기록이 없습니다.' })
+      if (record.status !== 'failed') return json(res, 400, { error: '실패한 실행만 분석할 수 있습니다.' })
+      const project = record.projectId ? getProject(record.projectId) : null
+      if (!project?.sourceDir) return json(res, 400, { error: '프로젝트에 소스 폴더를 적으면 원인을 찾아 줍니다.', needSourceDir: true })
+      return json(res, 200, { analysis: await analyzeRun(record, project.sourceDir) })
+    }
+
     if (req.method === 'GET' && parts[1] === 'runs' && parts[2] && safeName.test(parts[2])) {
       const id = parts[2]
       // 녹화 프레임과 단계 스크린샷
       if ((parts[3] === 'frames' || parts[3] === 'screenshots') && parts[4] && safeName.test(parts[4])) return sendFile(res, join(RUNS_DIR, id, parts[3], parts[4]))
+      if (parts[3] === 'failure-snapshot.txt' && !parts[4]) return sendFile(res, join(RUNS_DIR, id, parts[3]))
 
       const record = await readRun(id)
       if (!record) return json(res, 404, { error: '실행 기록이 없습니다.' })
