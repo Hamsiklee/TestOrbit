@@ -6,11 +6,11 @@
 
 web
 
-(Vite + React 웹 화면으로 만들고, 나중에 Electron으로 감싸 Windows 데스크톱 앱으로 배포한다.)
+(지금은 웹 화면 + 이 PC의 로컬 서버. 나중에 Electron으로 감싸 Windows 데스크톱 앱으로 배포한다.)
 
 ## Stack
 
-Vite, React, TypeScript, Tailwind CSS v4, react-router(해시 라우터), Playwright(예정), Claude API(예정), Electron(예정).
+Vite, React, TypeScript, Tailwind CSS v4, react-router(해시 라우터), 로컬 서버(Node.js + TypeScript, node:http), Ego 브라우저(ego-browser), Claude Code CLI(`claude -p`), Electron(예정).
 
 ## Users
 
@@ -18,7 +18,7 @@ Vite, React, TypeScript, Tailwind CSS v4, react-router(해시 라우터), Playwr
 
 ## Product Purpose
 
-사용자가 대상 URL과 확인할 내용을 한국어 문장으로 적으면 Claude가 테스트 단계를 만들고, Playwright가 브라우저(Chrome, Edge)에서 실행한다. 실행 중에는 가상 화면으로 진행을 보여 주고, 끝나면 녹화, 단계 타임라인, 실패 원인 분석을 보여 준다.
+사용자가 대상 URL과 확인할 내용을 한국어 문장으로 적으면 Claude가 테스트 단계를 만들고, Ego 브라우저에서 실행한다. 실행 중에는 가상 화면에 실제 화면을 실시간으로 보여 주고, 끝나면 녹화 재생, 단계 타임라인, 실패 단계와 스크린샷을 보여 준다.
 
 ## Positioning
 
@@ -30,9 +30,10 @@ Vite, React, TypeScript, Tailwind CSS v4, react-router(해시 라우터), Playwr
 
 ## Capabilities and Constraints
 
-- 지금은 화면 시안 단계: 모든 데이터는 `src/mocks/data.ts`의 모의 데이터.
-- API 키는 나중에 이 PC의 보안 저장소에 보관한다. 지금은 저장하지 않는다.
-- 녹화 영상과 Trace는 아직 없다. 플레이어와 버튼은 모의 동작이다.
+- 첫 실제 버전: 로컬 서버가 Ego 브라우저로 단계를 실행하고, 기록을 `data/runs`에 저장한다. 모의 데이터는 소개 페이지 데모에만 쓴다.
+- API 키를 쓰지 않는다. AI 단계 생성은 이 PC의 Claude Code CLI(`claude -p`)로 한다.
+- 녹화는 화면 프레임(JPEG)을 시각과 함께 저장해 플립북처럼 재생한다. mp4와 Trace는 없다.
+- 계정, 클라우드, 결제, 팀 기능은 없다.
 
 ## Brand Commitments
 
