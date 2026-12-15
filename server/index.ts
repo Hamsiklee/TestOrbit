@@ -48,12 +48,13 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 }
 
 /**
- * 다른 웹사이트가 이 PC의 서버로 실행 요청을 보내지 못하게 막는다(로그인된 Ego 프로필을 쓰기 때문).
- * JSON 요청만 받고(다른 출처는 브라우저가 사전 요청에서 막는다), Host와 Origin은 이 PC 주소만 허용한다.
+ * 다른 웹사이트가 이 PC의 서버를 쓰지 못하게 막는다(로그인된 Ego 프로필로 실행하고, 기록에 그 화면이 남기 때문).
+ * 모든 요청은 Host가 이 PC 주소여야 하고(DNS 리바인딩 방지), POST는 JSON만 받으며 Origin도 이 PC 주소여야 한다.
  */
+const local = (h?: string) => !h || /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?$/.test(h)
 function trusted(req: IncomingMessage) {
-  const local = (h?: string) => !h || /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?$/.test(h)
-  return local(req.headers.host) && local(req.headers.origin) && req.headers['content-type']?.startsWith('application/json')
+  if (!local(req.headers.host)) return false
+  return req.method !== 'POST' || (local(req.headers.origin) && req.headers['content-type']?.startsWith('application/json'))
 }
 
 const safeName = /^[\w.-]+$/
@@ -62,7 +63,7 @@ createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost')
   const parts = url.pathname.split('/').filter(Boolean)
   try {
-    if (req.method === 'POST' && !trusted(req)) return json(res, 403, { error: '허용되지 않은 요청입니다.' })
+    if (!trusted(req)) return json(res, 403, { error: '허용되지 않은 요청입니다.' })
 
     // 실행기(runner.ts) → 서버
     if (req.method === 'POST' && parts[0] === 'internal' && parts[1] === 'runs' && parts[3] === 'events') {
