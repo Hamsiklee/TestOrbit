@@ -1,12 +1,12 @@
 // Ego 브라우저 안(`ego-browser nodejs`)에서 도는 실행 스크립트. 서버가 실행 한 번마다 하나씩 띄운다.
 // ego-browser의 출력은 끝날 때 한꺼번에 나오므로, 진행 상황은 서버로 직접 POST 한다.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import type { RunnerEvent, StepResult } from '../shared/run.ts'
+import type { Frame, RunnerEvent, StepResult } from '../shared/run.ts'
 import { describeStep, type Step } from '../shared/steps.ts'
 import { humanGate, humanGateMessages, runStep, StepFailure, type EgoPage } from './executor.ts'
 
 interface RunnerPage extends EgoPage {
-  cdp(method: string, params?: object, opts?: { timeout?: number }): Promise<{ data?: string }>
+  cdp(method: string, params?: object, opts?: { timeout?: number }): Promise<{ data?: string; result?: { value?: unknown } }>
   screenshot(opts: { path: string }): Promise<string>
   snapshot(): Promise<string>
 }
@@ -38,18 +38,51 @@ const task = await taskSpace(`TestOrbit ${cfg.runId}`)
 const page = task.page('p1')
 log('info', 'Ego 브라우저 작업 공간을 열었습니다.')
 
+// 마우스 위치: 페이지마다 포인터 이벤트 기록기를 심는다(Ego는 실제 마우스 이벤트로 움직이고 누른다). 화면 비율로 남긴다.
+// 누르자마자 페이지가 바뀌면 기록이 사라지므로 sessionStorage에도 적어, 같은 사이트의 다음 페이지가 이어받는다
+const pointerScript = `(() => {
+  const K = '__testorbitPtr'
+  try { window[K] = JSON.parse(sessionStorage.getItem(K)) } catch {}
+  const rec = (e, down) => {
+    const x = e.clientX / innerWidth, y = e.clientY / innerHeight
+    window[K] = { x, y, down: down ? { t: Date.now(), x, y } : window[K]?.down }
+    try { sessionStorage.setItem(K, JSON.stringify(window[K])) } catch {}
+  }
+  addEventListener('pointermove', (e) => rec(e, false), true)
+  addEventListener('pointerdown', (e) => rec(e, true), true)
+})()`
+await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: pointerScript }).catch(() => {})
+
 // 실시간 화면: Ego가 screencastFrameAck를 막아 화면 전송이 3장에서 멈추므로, CDP 스크린샷을 반복해 찍는다
 let recording = true
 const recorder = (async () => {
   let n = 0
+  let last: { x: number; y: number } | undefined // 페이지가 바뀌어 위치를 모르면 마지막 위치를 유지
+  let lastDown: number | undefined // 마지막으로 기록한 클릭의 시각(ms)
+  const r4 = (v: number) => Math.round(v * 10000) / 10000
   while (recording) {
     const started = Date.now()
     try {
-      const shot = await page.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 50 }, { timeout: 3000 })
+      // 마우스 위치와 화면을 동시에 받는다. 페이지 이동 중에도 이동을 멈추지 않게 page.evaluate 대신 CDP로 읽는다
+      const [read, shot] = await Promise.all([
+        page.cdp('Runtime.evaluate', { expression: 'window.__testorbitPtr ?? null', returnByValue: true }, { timeout: 1000 }).catch(() => null),
+        page.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 50 }, { timeout: 3000 }),
+      ])
+      const p = (read?.result?.value ?? null) as { x: number; y: number; down?: { t: number; x: number; y: number } } | null
+      let ptr: Frame['ptr'] = last
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        last = { x: r4(p.x), y: r4(p.y) }
+        ptr = last
+        // 새 클릭: 누른 시각은 페이지가 잰 값(같은 PC 시계)이라 페이지가 바뀐 뒤에 알아채도 제자리에 보인다
+        if (p.down && p.down.t !== lastDown) {
+          ptr = { ...last, click: { x: r4(p.down.x), y: r4(p.down.y), atSec: Math.min(sec(), Math.max(0, Math.round((p.down.t - t0) / 100) / 10)) } }
+          lastDown = p.down.t
+        }
+      }
       if (shot.data) {
         const file = `f${String(++n).padStart(5, '0')}.jpg`
         await writeFile(`${cfg.dir}/frames/${file}`, Buffer.from(shot.data, 'base64'))
-        send({ type: 'frame', frame: { atSec: sec(), file } })
+        send({ type: 'frame', frame: ptr ? { atSec: sec(), file, ptr } : { atSec: sec(), file } })
       }
     } catch {
       // 페이지 이동 중에는 잠깐 못 찍을 수 있다. 다음 차례에 다시 찍는다

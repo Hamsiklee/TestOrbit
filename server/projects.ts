@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { reorderedTests, retargetTests, withSetup, type BatchRecord, type BatchResult, type Project, type ProjectView, type TestCase } from '../shared/project.ts'
+import { reorderedTests, retargetTests, withSetup, type BatchRecord, type BatchResult, type Project, type ProjectView, type SourceRepo, type TestCase } from '../shared/project.ts'
 import type { Step } from '../shared/steps.ts'
 import { isBusy, listRuns, readRun, saveRun, startRun, stopRun, waitForRun } from './runs.ts'
 
@@ -91,16 +91,20 @@ export async function projectView(id: string) {
   return p ? view(p) : null
 }
 
-export async function createProject(input: { name: string; url: string; sourceDir?: string }) {
+export async function createProject(input: { name: string; url: string; sourceDir?: string; sourceRepo?: SourceRepo }) {
   const p: Project = { id: newId('p'), name: input.name, url: input.url, createdAt: now(), tests: [] }
-  if (input.sourceDir) p.sourceDir = input.sourceDir
+  if (input.sourceRepo) p.sourceRepo = input.sourceRepo
+  else if (input.sourceDir) p.sourceDir = input.sourceDir
   projects.push(p)
   await saveProjects()
   return p
 }
 
-/** 주소가 바뀌면 테스트와 공통 시작 단계의 주소도 따라간다. 바뀐 테스트 수를 돌려준다. sourceDir가 null이면 지운다. setupSteps가 빈 배열이면 지운다 */
-export async function updateProject(p: Project, patch: { name?: string; url?: string; sourceDir?: string | null; setupSteps?: Step[] }) {
+/**
+ * 주소가 바뀌면 테스트와 공통 시작 단계의 주소도 따라간다. 바뀐 테스트 수를 돌려준다.
+ * sourceDir·sourceRepo는 null이면 지우고, 하나를 정하면 다른 하나는 지운다. setupSteps가 빈 배열이면 지운다
+ */
+export async function updateProject(p: Project, patch: { name?: string; url?: string; sourceDir?: string | null; sourceRepo?: SourceRepo | null; setupSteps?: Step[] }) {
   let retargeted = 0
   if (patch.name) p.name = patch.name
   if (patch.setupSteps) {
@@ -113,7 +117,15 @@ export async function updateProject(p: Project, patch: { name?: string; url?: st
     p.url = patch.url
   }
   if (patch.sourceDir === null) delete p.sourceDir
-  else if (patch.sourceDir) p.sourceDir = patch.sourceDir
+  else if (patch.sourceDir) {
+    p.sourceDir = patch.sourceDir
+    delete p.sourceRepo
+  }
+  if (patch.sourceRepo === null) delete p.sourceRepo
+  else if (patch.sourceRepo) {
+    p.sourceRepo = patch.sourceRepo
+    delete p.sourceDir
+  }
   await saveProjects()
   return retargeted
 }

@@ -17,9 +17,13 @@ interface Props {
   click?: { x: number; y: number }
   /** 주소창 오른쪽에 둘 배지 (REC, 녹화 재생). 화면 내용을 가리지 않게 창 테두리에 둔다 */
   badge?: ReactNode
+  /** 실제 화면 위 마우스 위치(화면 비율 0~1) */
+  pointer?: { x: number; y: number }
+  /** 방금 누른 곳(화면 비율). key가 바뀌면 클릭 링이 다시 퍼진다 */
+  pointerClick?: { x: number; y: number; key: string }
 }
 
-export function VirtualScreen({ url, frame, image, click, badge }: Props) {
+export function VirtualScreen({ url, frame, image, click, badge, pointer, pointerClick }: Props) {
   return (
     <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_24px_60px_-12px_rgb(0_0_0/0.6)]">
       <div className="flex h-10 items-center gap-3 border-b border-line px-3">
@@ -39,7 +43,26 @@ export function VirtualScreen({ url, frame, image, click, badge }: Props) {
       <div className="relative">
         {/* 실제 화면은 Ego 창 비율 그대로 전체를 보여 준다(고정 틀에 맞추면 좌우가 잘린다) */}
         {image ? (
-          <img src={image} alt="" className="block h-auto w-full" />
+          // 마우스 표시가 이미지와 같은 상자를 쓰도록 이미지 크기에 딱 맞춘다(전체 화면에서도)
+          <div className="relative mx-auto w-fit max-w-full">
+            <img src={image} alt="" className="block h-auto w-full" />
+            {pointerClick && (
+              <span key={pointerClick.key} className="click-ring pointer-events-none absolute -mt-7 -ml-7 size-14" style={{ left: `${pointerClick.x * 100}%`, top: `${pointerClick.y * 100}%` }} aria-hidden="true">
+                <span className="absolute inset-[22px] rounded-full bg-sun shadow-[0_0_14px_var(--color-sun)]" />
+              </span>
+            )}
+            {pointer && (
+              <div
+                className="pointer-events-none absolute transition-[left,top] duration-100 ease-linear motion-reduce:transition-none"
+                style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }}
+                aria-hidden="true"
+              >
+                <svg viewBox="0 0 16 22" className="relative h-[22px] w-4 drop-shadow-[0_1px_2px_rgb(0_0_0/0.5)]">
+                  <path d="M1 1v17l4.4-4.2 3 6.7 2.7-1.2-3-6.6H14z" fill="#fff" stroke="#111214" strokeWidth="1.3" strokeLinejoin="round" />
+                </svg>
+              </div>
+            )}
+          </div>
         ) : (
           <ScaledFrame width={SCREEN_W} height={SCREEN_H}>
             {frame ? (

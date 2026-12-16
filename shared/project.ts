@@ -17,13 +17,31 @@ export interface Project {
   name: string
   /** 대상 사이트 주소. 새 테스트의 기본 시작 주소 */
   url: string
-  /** 이 PC의 소스 폴더(절대 경로). 실패 원인 분석이 읽는다 */
+  /** 이 PC의 소스 폴더(절대 경로). 실패 원인 분석이 읽는다. sourceRepo와 둘 중 하나만 */
   sourceDir?: string
+  /** 소스 폴더 대신 GitHub 저장소. 분석할 때 그 브랜치의 최신 커밋을 받아 읽는다 */
+  sourceRepo?: SourceRepo
   /** 모든 테스트 앞에 먼저 실행하는 단계(예: 로그인). 없으면 빈 것과 같다 */
   setupSteps?: Step[]
   createdAt: string
   tests: TestCase[]
 }
+
+export interface SourceRepo {
+  /** owner/name */
+  repo: string
+  /** 비우면 기본 브랜치 */
+  branch?: string
+}
+
+/** "owner/repo"나 GitHub 주소에서 owner/repo. GitHub가 아니거나 모양이 틀리면 null */
+export function parseRepo(input: string): string | null {
+  const m = input.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/.*)?$/)
+  return m ? `${m[1]}/${m[2]}` : null
+}
+
+/** git에 넘겨도 안전한 브랜치 이름인지 (옵션처럼 보이거나 ..·공백이 든 이름은 거절) */
+export const branchOk = (b: string) => /^[\w./-]+$/.test(b) && !b.startsWith('-') && !b.includes('..')
 
 /** 실행할 단계 목록: 공통 시작 단계를 앞에 붙인다. 테스트 단계와 id가 겹치지 않게 하고 제목으로 구분한다 */
 export function withSetup(setup: Step[] | undefined, steps: Step[]): Step[] {

@@ -1,8 +1,9 @@
-// 실패한 실행의 "원인 찾기": 서버가 소스 폴더를 읽고 낸 추정(종류·원인·고칠 곳·방법)을 보여 준다.
+// 실패한 실행의 "원인 찾기": 서버가 소스(로컬 폴더나 GitHub 저장소)를 읽고 낸 추정(종류·원인·고칠 곳·방법)을 보여 준다.
 import { useState } from 'react'
 import { Link } from 'react-router'
+import type { Project } from '../../shared/project.ts'
 import { api } from '../lib/api'
-import { vscodeHref } from '../lib/editorLink'
+import { githubHref, vscodeHref } from '../lib/editorLink'
 import type { RunAnalysis, RunDetail } from '../types'
 import { btn } from './styles'
 import { Spinner } from './ui'
@@ -10,7 +11,8 @@ import { Spinner } from './ui'
 const kindLabel: Record<RunAnalysis['kind'], string> = { app: '앱이 깨짐', test: '테스트가 옛날 것', unknown: '판단 못 함' }
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-export function FailureAnalysis({ run, sourceDir, onAnalyzed }: { run: RunDetail; sourceDir?: string; onAnalyzed: (a: RunAnalysis) => void }) {
+export function FailureAnalysis({ run, source, onAnalyzed }: { run: RunDetail; source?: Pick<Project, 'sourceDir' | 'sourceRepo'>; onAnalyzed: (a: RunAnalysis) => void }) {
+  const sourceDir = source?.sourceDir
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,10 +28,10 @@ export function FailureAnalysis({ run, sourceDir, onAnalyzed }: { run: RunDetail
     }
   }
 
-  if (!sourceDir) {
+  if (!sourceDir && !source?.sourceRepo) {
     return (
       <p className="mt-6 border-t border-line pt-5 text-body text-mute">
-        소스 폴더를 적으면 원인과 고칠 곳을 찾아 줍니다.{' '}
+        소스 폴더나 GitHub 저장소를 적으면 원인과 고칠 곳을 찾아 줍니다.{' '}
         {run.projectId && (
           <Link to={`/app/projects/${run.projectId}`} className="text-ink underline underline-offset-4">
             프로젝트 설정
@@ -62,6 +64,11 @@ export function FailureAnalysis({ run, sourceDir, onAnalyzed }: { run: RunDetail
           <div className="flex items-center justify-between gap-4">
             <h3 className="text-body font-semibold">
               AI 분석 <span className="ml-2 text-caption font-normal text-mute">{dateFmt.format(new Date(a.createdAt))}</span>
+              {a.repo && (
+                <span className="ml-2 font-mono text-caption font-normal text-mute">
+                  {a.repo.name}@{a.repo.sha.slice(0, 7)}
+                </span>
+              )}
             </h3>
             {button}
           </div>
@@ -86,9 +93,17 @@ export function FailureAnalysis({ run, sourceDir, onAnalyzed }: { run: RunDetail
                           {l.line ? `:${l.line}` : ''}
                         </code>
                         <span className="text-ink-2">{l.note}</span>
-                        <a href={vscodeHref(sourceDir, l.file, l.line)} className="text-caption text-sun underline underline-offset-4">
-                          VS Code에서 열기
-                        </a>
+                        {a.repo ? (
+                          <a href={githubHref(a.repo.name, a.repo.sha, l.file, l.line)} target="_blank" rel="noreferrer" className="text-caption text-sun underline underline-offset-4">
+                            GitHub에서 보기
+                          </a>
+                        ) : (
+                          sourceDir && (
+                            <a href={vscodeHref(sourceDir, l.file, l.line)} className="text-caption text-sun underline underline-offset-4">
+                              VS Code에서 열기
+                            </a>
+                          )
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -111,7 +126,9 @@ export function FailureAnalysis({ run, sourceDir, onAnalyzed }: { run: RunDetail
       ) : (
         <div className="flex flex-wrap items-center gap-4">
           {button}
-          <span className="text-meta text-mute">소스 폴더를 읽고 원인과 고칠 곳을 찾습니다. 소스는 고치지 않습니다.</span>
+          <span className="text-meta text-mute">
+            {source?.sourceRepo ? `GitHub ${source.sourceRepo.repo}의 ${source.sourceRepo.branch ?? '기본'} 브랜치 최신 커밋을 받아 읽고` : '소스 폴더를 읽고'} 원인과 고칠 곳을 찾습니다. 소스는 고치지 않습니다.
+          </span>
         </div>
       )}
       {error && (

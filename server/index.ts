@@ -3,14 +3,16 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { extname, isAbsolute, join } from 'node:path'
-import { withSetup } from '../shared/project.ts'
+import { branchOk, parseRepo, withSetup, type SourceRepo } from '../shared/project.ts'
 import type { RunnerEvent } from '../shared/run.ts'
 import { findDangerWords, isHttpUrl, stepError, type Step } from '../shared/steps.ts'
 import { analyzeRun } from './analyze.ts'
 import { egoVersion } from './ego.ts'
 import { generateSteps } from './generate.ts'
 import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, reorderTests, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
+import { repoError, syncRepo } from './repos.ts'
 import { exportRun } from './report.ts'
+import { findSourceDir } from './sourceDir.ts'
 import { applyEvent, currentRun, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
 
 const PORT = Number(process.env.PORT) || 4317
@@ -94,6 +96,20 @@ async function sourceDirError(dir: string) {
   return s?.isDirectory() ? null : '폴더를 찾을 수 없습니다.'
 }
 
+/** GitHub 저장소 입력 검사(접근 가능한지까지). undefined: 안 보냄, null: 지움 */
+async function cleanRepo(input: unknown): Promise<{ error: string } | { repo: SourceRepo | null } | undefined> {
+  if (input === undefined) return undefined
+  if (input === null) return { repo: null }
+  const { repo: raw, branch: rawBranch } = (input ?? {}) as { repo?: unknown; branch?: unknown }
+  const repo = parseRepo(String(raw ?? ''))
+  if (!repo) return { error: 'GitHub 저장소는 owner/repo 또는 https://github.com/owner/repo 모양으로 적어 주세요.' }
+  const branch = String(rawBranch ?? '').trim() || undefined
+  if (branch && !branchOk(branch)) return { error: '브랜치 이름이 올바르지 않습니다.' }
+  const r: SourceRepo = branch ? { repo, branch } : { repo }
+  const error = await repoError(r)
+  return error ? { error } : { repo: r }
+}
+
 const safeName = /^[\w.-]+$/
 
 createServer(async (req, res) => {
@@ -125,16 +141,21 @@ createServer(async (req, res) => {
       return json(res, 200, { steps: await generateSteps(target, goal.trim()) })
     }
 
+    // 로컬 주소면 그 포트에서 실행 중인 서버의 프로젝트 폴더를 추정한다(화면이 소스 폴더 칸을 미리 채운다)
+    if (route === 'GET /source-dir') return json(res, 200, { dir: await findSourceDir(url.searchParams.get('url') ?? '') })
+
     if (route === 'GET /projects' && parts.length === 2) return json(res, 200, await listProjectViews())
 
     if (route === 'POST /projects' && parts.length === 2) {
-      const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string }
+      const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string; sourceRepo?: unknown }
       if (!body.name?.trim()) return json(res, 400, { error: '프로젝트 이름을 적어 주세요.' })
       if (!body.url || !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
-      const sourceDir = body.sourceDir?.trim() || undefined
+      const repo = await cleanRepo(body.sourceRepo)
+      if (repo && 'error' in repo) return json(res, 400, repo)
+      const sourceDir = repo?.repo ? undefined : body.sourceDir?.trim() || undefined
       const dirError = sourceDir && (await sourceDirError(sourceDir))
       if (dirError) return json(res, 400, { error: dirError })
-      return json(res, 201, await createProject({ name: body.name.trim(), url: body.url, sourceDir }))
+      return json(res, 201, await createProject({ name: body.name.trim(), url: body.url, sourceDir, sourceRepo: repo?.repo ?? undefined }))
     }
 
     if (parts[1] === 'projects' && parts[2]) {
@@ -150,7 +171,7 @@ createServer(async (req, res) => {
           return json(res, 200, {})
         }
         if (req.method === 'POST') {
-          const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string; setupSteps?: unknown }
+          const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string; sourceRepo?: unknown; setupSteps?: unknown }
           if (body.url !== undefined && !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
           // setupSteps: 안 보내면 그대로, 빈 배열이면 지움. 주소는 바뀌기 전 주소 기준(저장 뒤 새 주소로 따라 바뀐다)
           const setup = body.setupSteps === undefined ? undefined : cleanSetup(body.setupSteps, project.url)
@@ -159,7 +180,10 @@ createServer(async (req, res) => {
           const sourceDir = body.sourceDir === undefined ? undefined : body.sourceDir.trim() || null
           const dirError = sourceDir && (await sourceDirError(sourceDir))
           if (dirError) return json(res, 400, { error: dirError })
-          const retargeted = await updateProject(project, { name: body.name?.trim() || undefined, url: body.url, sourceDir, setupSteps: setup?.steps })
+          // sourceRepo: 안 보내면 그대로, null이면 지움. 정하면 sourceDir는 지워진다
+          const repo = await cleanRepo(body.sourceRepo)
+          if (repo && 'error' in repo) return json(res, 400, repo)
+          const retargeted = await updateProject(project, { name: body.name?.trim() || undefined, url: body.url, sourceDir, sourceRepo: repo?.repo, setupSteps: setup?.steps })
           return json(res, 200, { project, retargeted })
         }
       }
@@ -229,7 +253,13 @@ createServer(async (req, res) => {
       if (!record) return json(res, 404, { error: '실행 기록이 없습니다.' })
       if (record.status !== 'failed') return json(res, 400, { error: '실패한 실행만 분석할 수 있습니다.' })
       const project = record.projectId ? getProject(record.projectId) : null
-      if (!project?.sourceDir) return json(res, 400, { error: '프로젝트에 소스 폴더를 적으면 원인을 찾아 줍니다.', needSourceDir: true })
+      if (project?.sourceRepo) {
+        const r = project.sourceRepo
+        const synced = await syncRepo(r).catch((e: Error) => e)
+        if (synced instanceof Error) return json(res, 502, { error: `GitHub 저장소를 받아 오지 못했습니다: ${synced.message}` })
+        return json(res, 200, { analysis: await analyzeRun(record, synced.dir, { name: r.repo, branch: r.branch, sha: synced.sha }) })
+      }
+      if (!project?.sourceDir) return json(res, 400, { error: '프로젝트에 소스 폴더나 GitHub 저장소를 적으면 원인을 찾아 줍니다.', needSourceDir: true })
       return json(res, 200, { analysis: await analyzeRun(record, project.sourceDir) })
     }
 

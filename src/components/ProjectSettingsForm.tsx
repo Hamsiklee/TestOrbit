@@ -1,17 +1,20 @@
-// 프로젝트 설정: 이름·주소·소스 폴더·공통 시작 단계. 주소를 바꾸면 테스트 주소도 따라가므로 저장 전에 한 번 묻는다.
+// 프로젝트 설정: 이름·주소·소스(로컬 폴더나 GitHub)·공통 시작 단계. 주소를 바꾸면 테스트 주소도 따라가므로 저장 전에 한 번 묻는다.
 import { useState, type FormEvent } from 'react'
 import type { ProjectView } from '../../shared/project.ts'
 import { newStepId, stepError, type Step } from '../../shared/steps.ts'
 import { api } from '../lib/api'
+import { sourcePayload, sourceValue } from '../lib/source'
+import { SourceField } from './SourceField'
 import { StepEditor } from './StepEditor'
 import { btn, field } from './styles'
 
 export function ProjectSettingsForm({ project, onSaved, onCancel }: { project: ProjectView; onSaved: () => void; onCancel: () => void }) {
   const [name, setName] = useState(project.name)
   const [url, setUrl] = useState(project.url)
-  const [sourceDir, setSourceDir] = useState(project.sourceDir ?? '')
+  const [source, setSource] = useState(() => sourceValue(project))
   const [setup, setSetup] = useState<Step[]>(project.setupSteps ?? [])
   const [setupErrors, setSetupErrors] = useState<Record<string, string>>({})
+
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,7 +29,7 @@ export function ProjectSettingsForm({ project, onSaved, onCancel }: { project: P
     setSaving(true)
     setError(null)
     try {
-      await api(`/projects/${project.id}`, { name, url, sourceDir, setupSteps: setup })
+      await api(`/projects/${project.id}`, { name, url, ...sourcePayload(source), setupSteps: setup })
       onSaved()
     } catch (err) {
       setError((err as Error).message)
@@ -49,13 +52,7 @@ export function ProjectSettingsForm({ project, onSaved, onCancel }: { project: P
         <input id="ps-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} className={`${field} h-11 font-mono text-body`} />
         <p className="mt-1.5 text-caption text-mute">바꾸면 테스트들의 시작 주소도 같이 바뀝니다.</p>
       </div>
-      <div>
-        <label htmlFor="ps-dir" className="mb-2 block text-body font-medium text-ink-2">
-          소스 폴더 <span className="font-normal text-mute">(선택)</span>
-        </label>
-        <input id="ps-dir" value={sourceDir} onChange={(e) => setSourceDir(e.target.value)} placeholder="예: C:\work\my-site" className={`${field} h-11 font-mono text-body`} />
-        <p className="mt-1.5 text-caption text-mute">실패 원인을 찾을 때 이 폴더를 읽습니다. 고치지는 않습니다.</p>
-      </div>
+      <SourceField id="ps-dir" url={url} value={source} onChange={setSource} />
       <fieldset className="md:col-span-3">
         <legend className="text-body font-medium text-ink-2">
           공통 시작 단계 <span className="font-normal text-mute">(선택)</span>

@@ -252,6 +252,23 @@ body {
   }
 }
 
+/* 녹화 전체 화면: 화면 높이에 맞춰 전체가 보이게 하고, 남는 곳은 바탕색 */
+.player:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 24px 32px;
+  background: var(--color-void);
+}
+.player:fullscreen img {
+  height: calc(100vh - 140px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
 /* 녹화 재생 막대: 지나간 구간은 호박색, 남은 구간은 옅은 선. --p는 현재 위치(%) */
 .scrub {
   appearance: none;

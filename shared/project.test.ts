@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { batchChanges, reorderedTests, retargetTests, withSetup, type TestCase } from './project.ts'
+import { batchChanges, branchOk, parseRepo, reorderedTests, retargetTests, withSetup, type TestCase } from './project.ts'
 import type { Step } from './steps.ts'
 
 const t = (id: string, url = 'http://localhost:5173', goto?: string): TestCase => ({
@@ -67,5 +67,31 @@ describe('batchChanges', () => {
     const { broken, fixed } = batchChanges([r('a', 'failed', 'passed'), r('b', 'passed', 'failed'), r('c', 'failed', 'failed'), r('d', 'failed'), r('e', 'running', 'passed'), r('f', 'passed', 'passed')])
     expect(broken.map((x) => x.testId)).toEqual(['a'])
     expect(fixed.map((x) => x.testId)).toEqual(['b'])
+  })
+})
+
+describe('parseRepo', () => {
+  it('owner/repo와 GitHub 주소를 owner/repo로', () => {
+    expect(parseRepo('acme/shop')).toBe('acme/shop')
+    expect(parseRepo(' https://github.com/acme/shop.git ')).toBe('acme/shop')
+    expect(parseRepo('https://github.com/acme/shop/tree/develop')).toBe('acme/shop')
+    expect(parseRepo('github.com/acme/my.site')).toBe('acme/my.site')
+  })
+  it('GitHub가 아니거나 모양이 틀리면 null', () => {
+    expect(parseRepo('https://gitlab.com/acme/shop')).toBeNull()
+    expect(parseRepo('shop')).toBeNull()
+    expect(parseRepo('acme/shop; rm -rf')).toBeNull()
+    expect(parseRepo('')).toBeNull()
+  })
+})
+
+describe('branchOk', () => {
+  it('보통 브랜치 이름은 통과, 명령처럼 보이거나 위험한 이름은 거절', () => {
+    expect(branchOk('develop')).toBe(true)
+    expect(branchOk('release/2026.12')).toBe(true)
+    expect(branchOk('-u')).toBe(false)
+    expect(branchOk('a..b')).toBe(false)
+    expect(branchOk('a b')).toBe(false)
+    expect(branchOk('')).toBe(false)
   })
 })

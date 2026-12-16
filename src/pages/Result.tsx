@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router'
 import type { ProjectView } from '../../shared/project.ts'
 import { FailureAnalysis } from '../components/FailureAnalysis'
@@ -6,10 +6,10 @@ import { RunCrumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
 import { StepList } from '../components/RunView'
 import { btn } from '../components/styles'
-import { Loading, Panel } from '../components/ui'
+import { FullscreenButton, Loading, Panel } from '../components/ui'
 import { VirtualScreen } from '../components/VirtualScreen'
 import { api, runFileUrl } from '../lib/api'
-import { activeStepAt, formatClock, frameAt } from '../lib/timeline'
+import { activeStepAt, clickAt, formatClock, frameAt } from '../lib/timeline'
 import { usePlayback } from '../lib/usePlayback'
 import { useRunTest } from '../lib/useRunTest'
 import type { RunDetail } from '../types'
@@ -28,17 +28,19 @@ export function Result() {
 
 function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail) => void }) {
   const runner = useRunTest(run.projectId, run.testId)
-  // "원인 찾기"에 필요한 소스 폴더. 프로젝트가 없거나 못 읽으면 안내만 보인다
-  const [sourceDir, setSourceDir] = useState<string | undefined>()
+  // "원인 찾기"에 필요한 소스(폴더나 GitHub). 프로젝트가 없거나 못 읽으면 안내만 보인다
+  const [source, setSource] = useState<Pick<ProjectView, 'sourceDir' | 'sourceRepo'>>()
   useEffect(() => {
-    if (run.projectId && run.status === 'failed') api<ProjectView>(`/projects/${run.projectId}`).then((p) => setSourceDir(p.sourceDir), () => {})
+    if (run.projectId && run.status === 'failed') api<ProjectView>(`/projects/${run.projectId}`).then((p) => setSource({ sourceDir: p.sourceDir, sourceRepo: p.sourceRepo }), () => {})
   }, [run.projectId, run.status])
   const total = run.durationSec
   const player = usePlayback(total)
   const current = activeStepAt(run.steps, player.t)
   const frame = frameAt(run.frames, player.t)
+  const pressed = clickAt(run.frames, player.t)
   const failedStep = run.failure && run.steps.find((s) => s.id === run.failure!.stepId)
   const passed = run.status === 'passed'
+  const playerRef = useRef<HTMLDivElement>(null)
 
   return (
     <div className="flex flex-col gap-6">
@@ -96,14 +98,21 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px]">
         <Panel className="self-start p-4">
-          <div className="mx-auto w-[90%]">
+          <div ref={playerRef} className="player mx-auto w-[90%]">
             <h3 className="sr-only">녹화 영상</h3>
             <VirtualScreen
               url={run.url}
               frame={current.frame}
               image={frame && runFileUrl(run.id, 'frames', frame.file)}
+              pointer={frame?.ptr}
+              pointerClick={pressed?.ptr?.click ? { ...pressed.ptr.click, key: pressed.file } : undefined}
               click={current.click && player.t < (current.startSec ?? 0) + (current.durationSec ?? 0) ? current.click : undefined}
-              badge={<span className="flex h-7 shrink-0 items-center rounded-md border border-line bg-void/70 px-2.5 text-caption text-ink-2">녹화 재생</span>}
+              badge={
+                <>
+                  <span className="flex h-7 shrink-0 items-center rounded-md border border-line bg-void/70 px-2.5 text-caption text-ink-2">녹화 재생</span>
+                  <FullscreenButton target={playerRef} />
+                </>
+              }
             />
             <div className="mt-4 flex items-center gap-3">
               <button type="button" onClick={player.toggle} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-void shadow-[inset_0_1px_0_rgb(255_255_255/0.5)] transition-[background-color,transform] duration-150 hover:bg-white active:scale-95" aria-label={player.playing ? '일시정지' : '재생'}>
@@ -163,7 +172,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
                 </div>
               </dl>
             )}
-            <FailureAnalysis run={run} sourceDir={sourceDir} onAnalyzed={(a) => onChange({ ...run, analysis: a })} />
+            <FailureAnalysis run={run} source={source} onAnalyzed={(a) => onChange({ ...run, analysis: a })} />
           </div>
           <figure className="min-w-0">
             <figcaption className="mb-2 text-meta text-mute">실패 시점 스크린샷</figcaption>

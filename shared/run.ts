@@ -40,12 +40,16 @@ export interface RunAnalysis {
   locations: { file: string; line?: number; note: string }[]
   readFiles: string[]
   createdAt: string
+  /** GitHub 저장소를 읽었으면 그 저장소와 커밋 (위치 링크용) */
+  repo?: { name: string; sha: string }
 }
 
 export interface Frame {
   atSec: number
   /** frames/ 안의 파일 이름 */
   file: string
+  /** 그 순간 마우스 위치(화면 너비·높이에 대한 비율 0~1). click: 이 프레임 직전에 누른 곳과 실제로 누른 시각 */
+  ptr?: { x: number; y: number; click?: { x: number; y: number; atSec: number } }
 }
 
 export interface RunRecord {

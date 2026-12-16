@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -10,4 +10,6 @@ export default defineConfig({
     port: 5180,
     proxy: { '/api': 'http://127.0.0.1:4317' },
   },
+  // data/repos 에 받아 둔 다른 저장소의 테스트는 돌리지 않는다
+  test: { exclude: [...configDefaults.exclude, 'data/**'] },
 })

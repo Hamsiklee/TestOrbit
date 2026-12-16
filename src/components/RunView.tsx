@@ -2,9 +2,9 @@
 // 앱의 실행 화면과 소개 페이지 히어로가 같은 컴포넌트를 쓴다.
 import { useEffect, useRef } from 'react'
 import { runFileUrl } from '../lib/api'
-import { activeStepAt, formatClock, frameAt, stepStatusAt, totalSec } from '../lib/timeline'
+import { activeStepAt, clickAt, formatClock, frameAt, stepStatusAt, totalSec } from '../lib/timeline'
 import type { LogLine, RunDetail, TestStep } from '../types'
-import { StatusBadge, StepNode } from './ui'
+import { FullscreenButton, StatusBadge, StepNode } from './ui'
 import { VirtualScreen } from './VirtualScreen'
 
 /** finished: 실행이 끝났는지. 정하지 않으면 모의 재생처럼 마지막 단계 끝 시각으로 판단한다 */
@@ -12,30 +12,40 @@ export function RunView({ run, t, finished = t >= totalSec(run.steps) }: { run: 
   const active = activeStepAt(run.steps, t)
   const activeRunning = stepStatusAt(active, t) === 'running'
   const frame = frameAt(run.frames, t)
+  const pressed = clickAt(run.frames, t)
+  const screenRef = useRef<HTMLDivElement>(null)
 
   return (
     <div className="grid min-h-0 grid-cols-[minmax(240px,300px)_1fr] gap-4">
       <StepList steps={run.steps} t={t} />
       <div className="flex min-w-0 flex-col gap-3">
-        <VirtualScreen
-          url={run.url}
-          frame={active.frame}
-          image={frame && runFileUrl(run.id, 'frames', frame.file)}
-          click={activeRunning ? active.click : undefined}
-          badge={
-            <div className="flex h-7 shrink-0 items-center gap-2 rounded-md border border-line bg-void/70 px-2.5 text-caption font-medium text-ink">
-              {finished ? (
-                <span className="text-mute">녹화 끝</span>
-              ) : (
-                <>
-                  <span className="rec-dot size-1.5 rounded-full bg-fail" aria-hidden="true" />
-                  REC
-                </>
-              )}
-              <span className="text-ink-2 tabular-nums">{formatClock(t)}</span>
-            </div>
-          }
-        />
+        <div ref={screenRef} className="player">
+          <VirtualScreen
+            url={run.url}
+            frame={active.frame}
+            image={frame && runFileUrl(run.id, 'frames', frame.file)}
+            pointer={frame?.ptr}
+            pointerClick={pressed?.ptr?.click ? { ...pressed.ptr.click, key: pressed.file } : undefined}
+            click={activeRunning ? active.click : undefined}
+            badge={
+              <>
+                <div className="flex h-7 shrink-0 items-center gap-2 rounded-md border border-line bg-void/70 px-2.5 text-caption font-medium text-ink">
+                  {finished ? (
+                    <span className="text-mute">녹화 끝</span>
+                  ) : (
+                    <>
+                      <span className="rec-dot size-1.5 rounded-full bg-fail" aria-hidden="true" />
+                      REC
+                    </>
+                  )}
+                  <span className="text-ink-2 tabular-nums">{formatClock(t)}</span>
+                </div>
+                {/* 실제 녹화가 있을 때만(소개 페이지 모의 화면에는 없음) */}
+                {!!run.frames?.length && <FullscreenButton target={screenRef} />}
+              </>
+            }
+          />
+        </div>
         <LogPanel logs={run.logs} t={t} />
       </div>
     </div>

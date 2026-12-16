@@ -1,5 +1,5 @@
 // 여러 화면에서 같이 쓰는 작은 부품들.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { StepStatus } from '../types'
 
 export function Logo({ className = '' }: { className?: string }) {
@@ -95,6 +95,31 @@ export function Panel({ children, className = '' }: { children: ReactNode; class
  * 고정된 논리 크기(width×height)로 그린 내용을 부모 너비에 맞춰 통째로 축소한다.
  * 가상 화면의 클릭 좌표가 화면 크기와 상관없이 같은 자리에 찍히게 하려는 것.
  */
+/** target(녹화 화면 등)을 전체 화면으로 키우는 버튼. Esc로도 나온다. 브라우저가 막아 두면 숨긴다 */
+export function FullscreenButton({ target }: { target: RefObject<HTMLElement | null> }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const sync = () => setOn(!!target.current && document.fullscreenElement === target.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [target])
+  if (!document.fullscreenEnabled) return null
+  const label = on ? '전체 화면 끝내기' : '전체 화면'
+  return (
+    <button
+      type="button"
+      onClick={() => (on ? document.exitFullscreen() : target.current?.requestFullscreen())}
+      aria-label={label}
+      title={label}
+      className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-void/70 text-ink-2 transition-colors hover:text-ink"
+    >
+      <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {on ? <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" /> : <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />}
+      </svg>
+    </button>
+  )
+}
+
 export function ScaledFrame({ width, height, children }: { width: number; height: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
