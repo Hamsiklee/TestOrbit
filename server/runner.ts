@@ -54,7 +54,7 @@ const recorder = (async () => {
     } catch {
       // 페이지 이동 중에는 잠깐 못 찍을 수 있다. 다음 차례에 다시 찍는다
     }
-    await new Promise((r) => setTimeout(r, Math.max(0, 250 - (Date.now() - started))))
+    await new Promise((r) => setTimeout(r, Math.max(0, 100 - (Date.now() - started))))
   }
 })()
 

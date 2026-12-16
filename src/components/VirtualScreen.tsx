@@ -37,27 +37,30 @@ export function VirtualScreen({ url, frame, image, click, badge }: Props) {
         {badge}
       </div>
       <div className="relative">
-        <ScaledFrame width={SCREEN_W} height={SCREEN_H}>
-          {image ? (
-            <img src={image} alt="" className="absolute inset-0 size-full object-cover object-top" />
-          ) : frame ? (
-            <div key={frame} className="frame-in absolute inset-0">
-              <MockStorePage frame={frame} />
-            </div>
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-[22px] text-mute">브라우저 화면을 기다리고 있습니다.</div>
-          )}
-          {click && (
-            <div
-              key={`${click.x}-${click.y}`}
-              className="click-ring absolute size-14"
-              style={{ left: click.x - 28, top: click.y - 28 }}
-              aria-hidden="true"
-            >
-              <span className="absolute inset-[22px] rounded-full bg-sun shadow-[0_0_14px_var(--color-sun)]" />
-            </div>
-          )}
-        </ScaledFrame>
+        {/* 실제 화면은 Ego 창 비율 그대로 전체를 보여 준다(고정 틀에 맞추면 좌우가 잘린다) */}
+        {image ? (
+          <img src={image} alt="" className="block h-auto w-full" />
+        ) : (
+          <ScaledFrame width={SCREEN_W} height={SCREEN_H}>
+            {frame ? (
+              <div key={frame} className="frame-in absolute inset-0">
+                <MockStorePage frame={frame} />
+              </div>
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center text-[22px] text-mute">브라우저 화면을 기다리고 있습니다.</div>
+            )}
+            {click && (
+              <div
+                key={`${click.x}-${click.y}`}
+                className="click-ring absolute size-14"
+                style={{ left: click.x - 28, top: click.y - 28 }}
+                aria-hidden="true"
+              >
+                <span className="absolute inset-[22px] rounded-full bg-sun shadow-[0_0_14px_var(--color-sun)]" />
+              </div>
+            )}
+          </ScaledFrame>
+        )}
       </div>
     </div>
   )
