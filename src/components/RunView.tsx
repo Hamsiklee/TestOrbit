@@ -2,7 +2,7 @@
 // 앱의 실행 화면과 소개 페이지 히어로가 같은 컴포넌트를 쓴다.
 import { useEffect, useRef } from 'react'
 import { runFileUrl } from '../lib/api'
-import { activeStepAt, formatClock, frameAt, pointerAt, stepStatusAt, totalSec } from '../lib/timeline'
+import { activeStepAt, formatClock, frameAt, keyAt, pointerAt, stepStatusAt, totalSec } from '../lib/timeline'
 import type { LogLine, RunDetail, TestStep } from '../types'
 import { FullscreenButton, StatusBadge, StepNode } from './ui'
 import { VirtualScreen } from './VirtualScreen'
@@ -26,6 +26,7 @@ export function RunView({ run, t, finished = t >= totalSec(run.steps) }: { run: 
             image={frame && runFileUrl(run.id, 'frames', frame.file)}
             pointer={mouse.pointer}
             pointerClick={mouse.click}
+            keyPress={keyAt(run.steps, t)}
             click={activeRunning ? active.click : undefined}
             badge={
               <>

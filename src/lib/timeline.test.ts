@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoRun } from '../mocks/data'
-import { activeStepAt, clickAt, formatClock, frameAt, pointerAt, stepStatusAt, totalSec } from './timeline'
+import { activeStepAt, clickAt, formatClock, frameAt, keyAt, pointerAt, stepStatusAt, totalSec } from './timeline'
 
 const steps = demoRun.steps
 
@@ -78,5 +78,19 @@ describe('pointerAt', () => {
   it('클릭이 끝나면 커서만', () => {
     expect(pointerAt(frames, 2.6)).toEqual({ pointer: { x: 0.9, y: 0.9 }, click: undefined })
     expect(pointerAt(frames, 1.1)).toEqual({ pointer: undefined, click: undefined })
+  })
+})
+
+describe('keyAt', () => {
+  const s = (id: string, type: string, startSec: number, value?: string) => ({ id, type, title: id, action: type, value, startSec, durationSec: 1.8 })
+  const steps = [s('a', 'fill', 3.4, '남산'), s('b', 'press', 3.8, 'Enter'), s('c', 'expectText', 5.6, '남산')]
+  it('키 누르기 단계가 시작한 뒤 0.8초 동안 그 키', () => {
+    expect(keyAt(steps, 3.8)).toEqual({ key: 'Enter', id: 'b' })
+    expect(keyAt(steps, 4.5)).toEqual({ key: 'Enter', id: 'b' })
+  })
+  it('그 전이나 지난 뒤, 다른 종류의 단계에서는 없음', () => {
+    expect(keyAt(steps, 3.7)).toBeUndefined()
+    expect(keyAt(steps, 4.7)).toBeUndefined()
+    expect(keyAt(steps, 5.7)).toBeUndefined()
   })
 })

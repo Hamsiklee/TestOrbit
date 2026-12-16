@@ -39,6 +39,12 @@ export function pointerAt(frames: Frame[] | undefined, t: number) {
   return { pointer: early ? { x: click.x, y: click.y } : frame?.ptr, click: click || undefined }
 }
 
+/** 시각 t에 "Enter!"처럼 보여 줄 키: 키 누르기 단계가 시작한 뒤 within초 동안 */
+export function keyAt(steps: TestStep[], t: number, within = 0.8): { key: string; id: string } | undefined {
+  const s = steps.findLast((x) => x.type === 'press' && x.startSec !== undefined && x.startSec <= t && t - x.startSec <= within)
+  return s?.value ? { key: s.value.trim(), id: s.id } : undefined
+}
+
 /** 125초 → "02:05" */
 export function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec))

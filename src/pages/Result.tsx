@@ -9,7 +9,7 @@ import { btn } from '../components/styles'
 import { FullscreenButton, Loading, Panel } from '../components/ui'
 import { VirtualScreen } from '../components/VirtualScreen'
 import { api, runFileUrl } from '../lib/api'
-import { activeStepAt, formatClock, frameAt, pointerAt } from '../lib/timeline'
+import { activeStepAt, formatClock, frameAt, keyAt, pointerAt } from '../lib/timeline'
 import { usePlayback } from '../lib/usePlayback'
 import { useRunTest } from '../lib/useRunTest'
 import type { RunDetail } from '../types'
@@ -106,6 +106,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
               image={frame && runFileUrl(run.id, 'frames', frame.file)}
               pointer={mouse.pointer}
               pointerClick={mouse.click}
+              keyPress={keyAt(run.steps, player.t)}
               click={current.click && player.t < (current.startSec ?? 0) + (current.durationSec ?? 0) ? current.click : undefined}
               badge={
                 <>

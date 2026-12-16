@@ -21,9 +21,14 @@ interface Props {
   pointer?: { x: number; y: number }
   /** 방금 누른 곳(화면 비율). key가 바뀌면 "클릭!" 표시가 다시 뜬다 */
   pointerClick?: { x: number; y: number; key: string }
+  /** 방금 누른 키(예: Enter). id가 바뀌면 "Enter!" 표시가 다시 뜬다 */
+  keyPress?: { key: string; id: string }
 }
 
-export function VirtualScreen({ url, frame, image, click, badge, pointer, pointerClick }: Props) {
+/** "클릭!"·"Enter!" 표시 모양 */
+const actionBadge = 'click-label pointer-events-none absolute rounded-full bg-sun px-2 py-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap text-void shadow-[0_2px_8px_rgb(0_0_0/0.45)]'
+
+export function VirtualScreen({ url, frame, image, click, badge, pointer, pointerClick, keyPress }: Props) {
   return (
     <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_24px_60px_-12px_rgb(0_0_0/0.6)]">
       <div className="flex h-10 items-center gap-3 border-b border-line px-3">
@@ -48,13 +53,19 @@ export function VirtualScreen({ url, frame, image, click, badge, pointer, pointe
             <img src={image} alt="" className="block h-auto w-full" />
             {/* 누른 자리는 커서 끝이 가리키고, 글자는 누른 버튼을 가리지 않게 화살표 오른쪽 아래에 */}
             {pointerClick && (
+              <span key={pointerClick.key} className={`${actionBadge} mt-4 ml-4`} style={{ left: `${pointerClick.x * 100}%`, top: `${pointerClick.y * 100}%` }} aria-hidden="true">
+                클릭!
+              </span>
+            )}
+            {/* 키에는 화면 위치가 없으니 커서 옆에, 커서를 모르면 화면 아래 가운데에 */}
+            {keyPress && (
               <span
-                key={pointerClick.key}
-                className="click-label pointer-events-none absolute mt-4 ml-4 rounded-full bg-sun px-2 py-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap text-void shadow-[0_2px_8px_rgb(0_0_0/0.45)]"
-                style={{ left: `${pointerClick.x * 100}%`, top: `${pointerClick.y * 100}%` }}
+                key={keyPress.id}
+                className={`${actionBadge} ${pointer ? 'mt-4 ml-4' : 'bottom-4 left-1/2 -translate-x-1/2'}`}
+                style={pointer ? { left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` } : undefined}
                 aria-hidden="true"
               >
-                클릭!
+                {keyPress.key}!
               </span>
             )}
             {pointer && (

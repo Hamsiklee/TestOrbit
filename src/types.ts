@@ -18,6 +18,9 @@ export interface TestStep {
   result?: StepResult
   /** 단계가 끝난 뒤 찍은 스크린샷 파일 이름 */
   screenshot?: string
+  /** 실제 실행의 단계 종류와 값(키 누르기 표시용). 소개 페이지 모의 단계에는 없다 */
+  type?: string
+  value?: string
   /** 소개 페이지 모의 화면 전용 */
   frame?: FrameId
   click?: { x: number; y: number }
