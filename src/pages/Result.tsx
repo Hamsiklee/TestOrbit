@@ -6,7 +6,7 @@ import { RunCrumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
 import { StepList } from '../components/RunView'
 import { btn } from '../components/styles'
-import { FullscreenButton, Loading, Panel } from '../components/ui'
+import { FullscreenButton, Loading, Panel, StatusBadge } from '../components/ui'
 import { VirtualScreen } from '../components/VirtualScreen'
 import { api, runFileUrl } from '../lib/api'
 import { activeStepAt, formatClock, frameAt, keyAt, pointerAt } from '../lib/timeline'
@@ -45,9 +45,9 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
   return (
     <div className="flex flex-col gap-6">
       <RunCrumb run={run} />
-      <div className="flex items-start justify-between gap-8">
+      <Panel className="flex items-center justify-between gap-8 p-6">
         <div className="flex min-w-0 items-start gap-4">
-          <span className={`flex size-12 shrink-0 items-center justify-center rounded-full border ${passed ? 'border-pass/50 bg-pass/10 text-pass' : 'border-fail/50 bg-fail/10 text-fail'}`} aria-hidden="true">
+          <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${passed ? 'bg-pass-deep text-pass' : 'bg-fail-deep text-fail-soft'}`} aria-hidden="true">
             <svg viewBox="0 0 20 20" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               {passed ? <path d="m5 10.5 3.2 3L15 6.5" /> : <path d="M6.5 6.5l7 7M13.5 6.5l-7 7" />}
             </svg>
@@ -56,24 +56,26 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
             <h2 className="line-clamp-2 text-heading font-semibold text-balance" title={run.title}>
               {run.title}
             </h2>
-            <dl className="mt-2.5 flex flex-wrap gap-x-6 gap-y-1 text-meta">
-              <div className="flex gap-2">
+            <dl className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-caption">
+              <div className="flex items-center gap-2">
                 <dt className="text-mute">결과</dt>
-                <dd className={`font-semibold ${passed ? 'text-pass' : 'text-fail'}`}>{passed ? '성공' : '실패'}</dd>
+                <dd>
+                  <StatusBadge status={passed ? 'passed' : 'failed'} />
+                </dd>
               </div>
               <div className="flex gap-2">
                 <dt className="text-mute">단계</dt>
-                <dd className="text-ink-2 tabular-nums">
+                <dd className="font-mono text-ink tabular-nums">
                   {run.steps.filter((s) => s.result === 'passed').length} / {run.steps.length} 성공
                 </dd>
               </div>
               <div className="flex gap-2">
                 <dt className="text-mute">걸린 시간</dt>
-                <dd className="text-ink-2 tabular-nums">{formatClock(total)}</dd>
+                <dd className="font-mono text-ink tabular-nums">{formatClock(total)}</dd>
               </div>
               <div className="flex min-w-0 gap-2">
                 <dt className="text-mute">대상</dt>
-                <dd className="truncate font-mono text-ink-2">{run.url}</dd>
+                <dd className="truncate font-mono text-orbit">{run.url}</dd>
               </div>
             </dl>
           </div>
@@ -88,7 +90,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
             </button>
           )}
         </div>
-      </div>
+      </Panel>
       {runner.error && (
         <p role="alert" className="rounded-xl border border-fail/40 bg-fail/10 px-4 py-3 text-body text-ink">
           {runner.error}
@@ -110,7 +112,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
               click={current.click && player.t < (current.startSec ?? 0) + (current.durationSec ?? 0) ? current.click : undefined}
               badge={
                 <>
-                  <span className="flex h-7 shrink-0 items-center rounded-md border border-line bg-void/70 px-2.5 text-caption text-ink-2">녹화 재생</span>
+                  <span className="flex h-7 shrink-0 items-center rounded-lg border border-line bg-raised-2 px-2.5 text-caption text-ink-2">녹화 재생</span>
                   <FullscreenButton target={playerRef} />
                 </>
               }
@@ -148,7 +150,10 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
         </Panel>
 
         <Panel className="p-4">
-          <h3 className="mb-1 text-body font-semibold">단계 타임라인</h3>
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <h3 className="text-[15px] leading-[22px] font-semibold">단계 타임라인</h3>
+            <span className="font-mono text-caption font-medium text-orbit tabular-nums">{run.steps.length} STEPS</span>
+          </div>
           <p className="mb-3 text-meta text-mute">단계를 누르면 녹화의 그 시점으로 이동합니다.</p>
           <StepList steps={run.steps} t={total} selectedId={current.id} onSelect={(s) => player.seek(s.startSec ?? 0)} />
         </Panel>

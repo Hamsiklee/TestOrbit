@@ -30,7 +30,7 @@ export function RunView({ run, t, finished = t >= totalSec(run.steps) }: { run: 
             click={activeRunning ? active.click : undefined}
             badge={
               <>
-                <div className="flex h-7 shrink-0 items-center gap-2 rounded-md border border-line bg-void/70 px-2.5 text-caption font-medium text-ink">
+                <div className="flex h-7 shrink-0 items-center gap-2 rounded-lg border border-line bg-raised-2 px-2.5 text-caption font-medium text-ink">
                   {finished ? (
                     <span className="text-mute">녹화 끝</span>
                   ) : (
@@ -55,30 +55,26 @@ export function RunView({ run, t, finished = t >= totalSec(run.steps) }: { run: 
 
 export function StepList({ steps, t, onSelect, selectedId }: { steps: TestStep[]; t: number; onSelect?: (s: TestStep) => void; selectedId?: string }) {
   return (
-    <ol className="flex min-h-0 flex-col gap-1.5" aria-label="테스트 단계">
+    <ol className="flex min-h-0 flex-col gap-2" aria-label="테스트 단계">
       {steps.map((s, i) => {
         const status = stepStatusAt(s, t)
         const highlight = status === 'running' || s.id === selectedId
         const body = (
           <>
             <StepNode index={i} status={status} />
-            <span className="min-w-0 flex-1 pt-0.5">
-              <span className={`block text-body leading-snug ${status === 'pending' ? 'text-ink-2' : 'text-ink'}`}>{s.title}</span>
-              <span className="mt-0.5 block text-caption text-mute tabular-nums">{s.startSec === undefined ? '--:--' : formatClock(s.startSec)}</span>
+            <span className="min-w-0 flex-1">
+              <span className={`block text-[15px] leading-[22px] font-semibold ${status === 'pending' ? 'text-ink-2' : 'text-ink'}`}>{s.title}</span>
+              <span className="block font-mono text-caption text-mute tabular-nums">{s.startSec === undefined ? '--:--' : formatClock(s.startSec)}</span>
             </span>
             <StatusBadge status={status} />
           </>
         )
-        const cls = `flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-200 ${
-          highlight ? 'border-sun/40 bg-sun/[0.06]' : 'border-transparent'
-        }`
-        // 다음 단계까지 잇는 세로선. 지나온 구간은 그 단계의 결과 색으로 남는다
-        const trail = status === 'passed' ? 'bg-pass/40' : status === 'failed' ? 'bg-fail/40' : 'bg-line-strong'
+        // 단계마다 테두리 있는 카드. 지금 단계(또는 고른 단계)는 청록 테두리
+        const cls = `flex w-full items-center gap-3 rounded-2xl border bg-raised px-4 py-3 text-left transition-colors duration-150 ${highlight ? 'border-orbit' : 'border-line'}`
         return (
-          <li key={s.id} className="relative">
-            {i < steps.length - 1 && <span className={`absolute top-[39px] -bottom-[13px] left-[24.5px] w-px transition-colors duration-300 ${trail}`} aria-hidden="true" />}
+          <li key={s.id}>
             {onSelect ? (
-              <button type="button" onClick={() => onSelect(s)} className={`${cls} hover:bg-raised`} aria-label={`${i + 1}단계 ${s.title}, ${formatClock(s.startSec ?? 0)}로 이동`}>
+              <button type="button" onClick={() => onSelect(s)} className={`${cls} hover:bg-raised-2`} aria-label={`${i + 1}단계 ${s.title}, ${formatClock(s.startSec ?? 0)}로 이동`}>
                 {body}
               </button>
             ) : (

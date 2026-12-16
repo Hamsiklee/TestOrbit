@@ -14,7 +14,7 @@ function scrollToId(id: string) {
 }
 
 const ctaPrimary =
-  'inline-flex h-12 items-center justify-center rounded-full bg-sun px-7 text-[16px] font-semibold text-void transition-[background-color,transform] duration-200 hover:-translate-y-px hover:bg-[#f6c37a] active:translate-y-0 active:scale-[0.97]'
+  'inline-flex h-12 items-center justify-center rounded-full bg-sun px-7 text-[16px] font-semibold text-void transition-[background-color,transform] duration-200 hover:-translate-y-px hover:opacity-90 active:translate-y-0 active:scale-[0.97]'
 const ctaSecondary =
   'inline-flex h-12 items-center justify-center rounded-full border border-line-strong px-7 text-[16px] text-ink transition-[background-color,transform] duration-200 hover:-translate-y-px hover:bg-raised active:translate-y-0 active:scale-[0.97]'
 

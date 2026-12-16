@@ -161,7 +161,7 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
                 </p>
               )}
               {!prompt && (
-                <button type="button" onClick={() => setPrompt(examplePrompt)} className="mt-2 text-meta text-sun underline-offset-4 hover:underline">
+                <button type="button" onClick={() => setPrompt(examplePrompt)} className="mt-2 text-meta text-orbit underline-offset-4 hover:underline">
                   예시 문장 넣기
                 </button>
               )}
@@ -204,7 +204,7 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-body font-semibold">테스트 단계</h2>
             {steps && !loading && (
-              <button type="button" onClick={() => setEditing(!editing)} className="text-meta text-sun underline-offset-4 hover:underline" aria-pressed={editing}>
+              <button type="button" onClick={() => setEditing(!editing)} className="text-meta text-orbit underline-offset-4 hover:underline" aria-pressed={editing}>
                 {editing ? '편집 끝내기' : '편집'}
               </button>
             )}

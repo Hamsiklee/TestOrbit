@@ -30,19 +30,20 @@ const actionBadge = 'click-label pointer-events-none absolute rounded-full bg-su
 
 export function VirtualScreen({ url, frame, image, click, badge, pointer, pointerClick, keyPress }: Props) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line-strong bg-deck shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_24px_60px_-12px_rgb(0_0_0/0.6)]">
-      <div className="flex h-10 items-center gap-3 border-b border-line px-3">
+    <div className="overflow-hidden rounded-2xl border border-line bg-deck">
+      <div className="flex h-11 items-center gap-3 border-b border-line bg-raised px-3">
         <div className="flex gap-1.5" aria-hidden="true">
-          <span className="size-2.5 rounded-full bg-ink/15" />
-          <span className="size-2.5 rounded-full bg-ink/15" />
-          <span className="size-2.5 rounded-full bg-ink/15" />
+          <span className="size-2.5 rounded-full bg-line" />
+          <span className="size-2.5 rounded-full bg-line" />
+          <span className="size-2.5 rounded-full bg-line" />
         </div>
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-void/70 px-3 text-meta text-ink-2">
+        <div className="flex h-7 min-w-0 items-center gap-2 rounded-lg border border-line bg-deck px-2.5 text-meta text-ink-2">
           <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 text-mute" aria-hidden="true">
             <path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z" fill="none" stroke="currentColor" strokeWidth="1.3" />
           </svg>
           <span className="truncate font-mono text-caption">{url}</span>
         </div>
+        <span className="flex-1" />
         {badge}
       </div>
       <div className="relative">
@@ -75,7 +76,7 @@ export function VirtualScreen({ url, frame, image, click, badge, pointer, pointe
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 16 22" className="relative h-[22px] w-4 drop-shadow-[0_1px_2px_rgb(0_0_0/0.5)]">
-                  <path d="M1 1v17l4.4-4.2 3 6.7 2.7-1.2-3-6.6H14z" fill="#fff" stroke="#111214" strokeWidth="1.3" strokeLinejoin="round" />
+                  <path d="M1 1v17l4.4-4.2 3 6.7 2.7-1.2-3-6.6H14z" fill="#fff" stroke="#10151a" strokeWidth="1.3" strokeLinejoin="round" />
                 </svg>
               </div>
             )}

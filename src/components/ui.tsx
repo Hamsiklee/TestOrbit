@@ -5,38 +5,22 @@ import type { StepStatus } from '../types'
 export function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      {/* 고리 뒤쪽 → 빛 받은 행성(띠 무늬) → 고리 앞쪽 순서로 그려 고리가 행성을 감싸 보이게 한다. public/favicon.svg와 같은 그림 */}
+      {/* 청록 궤도, 라벤더 테두리 행성, 호박색 위성. public/favicon.svg와 같은 그림 */}
       <svg viewBox="0 0 32 32" className="size-7" fill="none" aria-hidden="true">
-        <defs>
-          <radialGradient id="logo-planet" cx="0.36" cy="0.3" r="0.75">
-            <stop offset="0" stopColor="#fff3dc" />
-            <stop offset="0.45" stopColor="#f2b35e" />
-            <stop offset="1" stopColor="#8a5418" />
-          </radialGradient>
-          <clipPath id="logo-clip">
-            <circle cx="16" cy="16" r="7.5" />
-          </clipPath>
-        </defs>
-        <g transform="rotate(-24 16 16)">
-          <path d="M 1.5 16 A 14.5 5 0 0 1 30.5 16" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.4" />
-          <circle cx="16" cy="16" r="7.5" fill="url(#logo-planet)" />
-          <g clipPath="url(#logo-clip)" stroke="#8a5418" strokeOpacity="0.35" strokeWidth="1.1">
-            <path d="M 7 13.2 H 25 M 7 18.6 H 25" />
-          </g>
-          <path d="M 30.5 16 A 14.5 5 0 0 1 1.5 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="30.5" cy="16" r="1.8" fill="currentColor" />
-        </g>
+        <ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-24 16 16)" stroke="var(--color-orbit)" strokeWidth="1.5" strokeOpacity="0.85" />
+        <circle cx="16" cy="16" r="6" fill="#1b2121" stroke="#bfc4f0" strokeWidth="1.5" />
+        <circle cx="26.5" cy="11.2" r="2.2" fill="var(--color-sun)" />
       </svg>
-      <span className="text-[17px] font-semibold tracking-[-0.02em]">TestOrbit</span>
+      <span className="font-display text-[18px] font-semibold tracking-[-0.02em]">TestOrbit</span>
     </span>
   )
 }
 
 const statusStyle: Record<StepStatus, { label: string; cls: string }> = {
-  pending: { label: '대기', cls: 'text-mute border-line-strong' },
-  running: { label: '진행 중', cls: 'text-sun border-sun/50 bg-sun/10' },
-  passed: { label: '성공', cls: 'text-pass border-pass/40 bg-pass/10' },
-  failed: { label: '실패', cls: 'text-fail border-fail/45 bg-fail/10' },
+  pending: { label: '대기', cls: 'text-mute border-line' },
+  running: { label: '진행 중', cls: 'text-sun border-transparent bg-sun/15' },
+  passed: { label: '성공', cls: 'text-pass-soft border-transparent bg-pass-deep' },
+  failed: { label: '실패', cls: 'text-fail-soft border-transparent bg-fail-deep' },
 }
 
 export function StatusBadge({ status }: { status: StepStatus }) {
@@ -49,15 +33,15 @@ export function StatusBadge({ status }: { status: StepStatus }) {
 }
 
 const nodeStyle: Record<StepStatus, string> = {
-  pending: 'border-line-strong bg-panel text-mute',
-  running: 'border-sun/70 bg-sun/15 text-sun',
-  passed: 'border-pass/50 bg-pass/12 text-pass',
-  failed: 'border-fail/55 bg-fail/12 text-fail',
+  pending: 'border-line bg-lilac-deep text-lilac',
+  running: 'border-sun/60 bg-sun/15 text-sun',
+  passed: 'border-line bg-lilac-deep text-lilac',
+  failed: 'border-fail/50 bg-fail-deep text-fail-soft',
 }
 
 /** 단계 번호 동그라미. 색은 그 단계의 상태 */
 export function StepNode({ index, status }: { index: number; status: StepStatus }) {
-  return <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-caption font-medium tabular-nums ${nodeStyle[status]}`}>{index + 1}</span>
+  return <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-caption font-medium tabular-nums ${nodeStyle[status]}`}>{index + 1}</span>
 }
 
 /** 불러오는 중 표시 */
@@ -81,14 +65,8 @@ export function StatusDot({ status }: { status: StepStatus }) {
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  // 위쪽 가장자리에 아주 옅은 빛(inset)과 아래로 떨어지는 그림자로 바탕에서 한 겹 떠 보이게 한다
-  return (
-    <section
-      className={`rounded-2xl border border-line bg-panel bg-[linear-gradient(180deg,rgb(255_255_255/0.03),transparent_120px)] shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_16px_40px_-20px_rgb(0_0_0/0.7)] ${className}`}
-    >
-      {children}
-    </section>
-  )
+  // 그림자 대신 면 색 한 단계와 테두리로 바탕과 나눈다
+  return <section className={`rounded-[20px] border border-line bg-panel ${className}`}>{children}</section>
 }
 
 /**
@@ -111,7 +89,7 @@ export function FullscreenButton({ target }: { target: RefObject<HTMLElement | n
       onClick={() => (on ? document.exitFullscreen() : target.current?.requestFullscreen())}
       aria-label={label}
       title={label}
-      className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-void/70 text-ink-2 transition-colors hover:text-ink"
+      className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-line bg-raised-2 text-ink-2 transition-colors hover:text-ink"
     >
       <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {on ? <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" /> : <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />}

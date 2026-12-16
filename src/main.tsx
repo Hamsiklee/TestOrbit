@@ -1,6 +1,9 @@
 // 본문·제목: Pretendard 가변 글꼴(Inter 기반 영문 + 한글, 글자 범위별로 필요한 조각만 받는다). 코드·로그: 한글까지 고정폭인 D2Coding
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import '@fontsource/d2coding/400.css'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/sora'
 import './index.css'
 
 import { StrictMode } from 'react'

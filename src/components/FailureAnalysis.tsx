@@ -94,12 +94,12 @@ export function FailureAnalysis({ run, source, onAnalyzed }: { run: RunDetail; s
                         </code>
                         <span className="text-ink-2">{l.note}</span>
                         {a.repo ? (
-                          <a href={githubHref(a.repo.name, a.repo.sha, l.file, l.line)} target="_blank" rel="noreferrer" className="text-caption text-sun underline underline-offset-4">
+                          <a href={githubHref(a.repo.name, a.repo.sha, l.file, l.line)} target="_blank" rel="noreferrer" className="text-caption text-orbit underline underline-offset-4">
                             GitHub에서 보기
                           </a>
                         ) : (
                           sourceDir && (
-                            <a href={vscodeHref(sourceDir, l.file, l.line)} className="text-caption text-sun underline underline-offset-4">
+                            <a href={vscodeHref(sourceDir, l.file, l.line)} className="text-caption text-orbit underline underline-offset-4">
                               VS Code에서 열기
                             </a>
                           )

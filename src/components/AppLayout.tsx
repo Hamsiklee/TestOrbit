@@ -37,8 +37,7 @@ export function AppLayout() {
 
   return (
     <div className="relative flex h-screen min-w-[1000px] overflow-hidden">
-      <div className="starfield opacity-50" aria-hidden="true" />
-      <aside className="relative z-10 flex w-[232px] shrink-0 flex-col border-r border-line bg-deck/90 px-4 py-5">
+      <aside className="relative z-10 flex w-[240px] shrink-0 flex-col border-r border-line bg-deck px-4 py-5">
         <Link to="/" className="rounded-lg px-2 py-1 text-ink" aria-label="TestOrbit 소개 페이지로">
           <Logo />
         </Link>
@@ -50,15 +49,15 @@ export function AppLayout() {
                 key={item.to}
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
-                className={`group flex h-10 items-center gap-3 rounded-lg border px-3 text-body transition-colors duration-150 ${
-                  active ? 'border-line bg-raised text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]' : 'border-transparent text-ink-2 hover:bg-raised/60 hover:text-ink'
+                className={`group flex h-10 items-center gap-3 rounded-xl border px-3 text-body font-medium transition-colors duration-150 ${
+                  active ? 'border-line bg-raised-2 text-orbit' : 'border-transparent text-ink-2 hover:bg-raised hover:text-ink'
                 }`}
               >
                 {() => (
                   <>
                     <svg
                       viewBox="0 0 20 20"
-                      className={`size-[18px] transition-colors duration-150 ${active ? 'text-sun' : 'text-mute group-hover:text-ink-2'}`}
+                      className={`size-[18px] transition-colors duration-150 ${active ? 'text-orbit' : 'text-mute group-hover:text-ink-2'}`}
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.6"
@@ -69,13 +68,14 @@ export function AppLayout() {
                       {item.icon}
                     </svg>
                     {item.label}
+                    {active && <span className="ml-auto size-1.5 rounded-full bg-orbit" aria-hidden="true" />}
                   </>
                 )}
               </NavLink>
             )
           })}
         </nav>
-        <p className="mt-auto flex gap-2 border-t border-line px-3 pt-4 text-caption leading-relaxed text-mute">
+        <p className="mt-auto flex gap-2 rounded-2xl border border-line bg-panel p-4 text-caption leading-relaxed text-ink-2">
           <svg viewBox="0 0 16 16" className="mt-[3px] size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
             <path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z" />
           </svg>
@@ -84,8 +84,8 @@ export function AppLayout() {
       </aside>
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-void/40 px-8 backdrop-blur-sm">
-          <h1 className="text-title font-semibold">{title}</h1>
+        <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-line bg-void/90 px-8">
+          <h1 className="text-[18px] leading-[26px] font-semibold">{title}</h1>
           <ServerChip status={status} />
         </header>
         {status === 'offline' && (
@@ -118,10 +118,10 @@ function ServerChip({ status }: { status: ServerStatus }) {
           : ['bg-sun', 'Ego 없음']
   return (
     <span
-      className="inline-flex h-8 items-center gap-2 rounded-full border border-line bg-panel/70 px-3 text-meta text-ink-2"
+      className="inline-flex h-8 items-center gap-2 rounded-full border border-line bg-panel px-3 text-caption font-medium text-ink"
       title={status && status !== 'offline' && status.ego ? status.ego : undefined}
     >
-      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
+      <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />
       {label}
     </span>
   )
