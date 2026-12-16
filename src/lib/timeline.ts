@@ -27,6 +27,18 @@ export function clickAt(frames: Frame[] | undefined, t: number, within = 0.6): F
   return frames?.findLast((f) => !!f.ptr?.click && f.ptr.click.atSec <= t && t - f.ptr.click.atSec <= within)
 }
 
+/**
+ * 시각 t에 그릴 마우스: 커서 위치와 클릭 표시(누른 자리, key가 바뀌면 다시 뜸).
+ * Ego가 마우스를 옮기자마자 누르면 그 전 프레임엔 위치가 없으므로, 클릭을 알아챈 프레임 전까지는 커서를 누른 자리에 둔다
+ */
+export function pointerAt(frames: Frame[] | undefined, t: number) {
+  const frame = frameAt(frames, t)
+  const pressed = clickAt(frames, t)
+  const click = pressed?.ptr?.click && { x: pressed.ptr.click.x, y: pressed.ptr.click.y, key: pressed.file }
+  const early = click && frame && frame.atSec < pressed.atSec
+  return { pointer: early ? { x: click.x, y: click.y } : frame?.ptr, click: click || undefined }
+}
+
 /** 125초 → "02:05" */
 export function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec))

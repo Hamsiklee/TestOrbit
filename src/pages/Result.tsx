@@ -9,7 +9,7 @@ import { btn } from '../components/styles'
 import { FullscreenButton, Loading, Panel } from '../components/ui'
 import { VirtualScreen } from '../components/VirtualScreen'
 import { api, runFileUrl } from '../lib/api'
-import { activeStepAt, clickAt, formatClock, frameAt } from '../lib/timeline'
+import { activeStepAt, formatClock, frameAt, pointerAt } from '../lib/timeline'
 import { usePlayback } from '../lib/usePlayback'
 import { useRunTest } from '../lib/useRunTest'
 import type { RunDetail } from '../types'
@@ -37,7 +37,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
   const player = usePlayback(total)
   const current = activeStepAt(run.steps, player.t)
   const frame = frameAt(run.frames, player.t)
-  const pressed = clickAt(run.frames, player.t)
+  const mouse = pointerAt(run.frames, player.t)
   const failedStep = run.failure && run.steps.find((s) => s.id === run.failure!.stepId)
   const passed = run.status === 'passed'
   const playerRef = useRef<HTMLDivElement>(null)
@@ -104,8 +104,8 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
               url={run.url}
               frame={current.frame}
               image={frame && runFileUrl(run.id, 'frames', frame.file)}
-              pointer={frame?.ptr}
-              pointerClick={pressed?.ptr?.click ? { ...pressed.ptr.click, key: pressed.file } : undefined}
+              pointer={mouse.pointer}
+              pointerClick={mouse.click}
               click={current.click && player.t < (current.startSec ?? 0) + (current.durationSec ?? 0) ? current.click : undefined}
               badge={
                 <>

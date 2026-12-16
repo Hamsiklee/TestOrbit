@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoRun } from '../mocks/data'
-import { activeStepAt, clickAt, formatClock, frameAt, stepStatusAt, totalSec } from './timeline'
+import { activeStepAt, clickAt, formatClock, frameAt, pointerAt, stepStatusAt, totalSec } from './timeline'
 
 const steps = demoRun.steps
 
@@ -59,5 +59,24 @@ describe('clickAt', () => {
     const late = [{ atSec: 2, file: 'n', ptr: { x: 0.3, y: 0.3, click: { x: 0.1, y: 0.1, atSec: 1.6 } } }]
     expect(clickAt(late, 1.7)?.file).toBe('n')
     expect(clickAt(late, 2.3)).toBeUndefined()
+  })
+})
+
+describe('pointerAt', () => {
+  // 1.0s 프레임엔 위치 없음 → 1.2s에 누름(페이지 바뀐 뒤 1.5s 프레임에서 알아챔) → 2.5s 다른 곳으로 이동
+  const frames = [
+    { atSec: 1, file: 'a' },
+    { atSec: 1.5, file: 'b', ptr: { x: 0.4, y: 0.4, click: { x: 0.2, y: 0.3, atSec: 1.2 } } },
+    { atSec: 2.5, file: 'c', ptr: { x: 0.9, y: 0.9 } },
+  ]
+  it('누른 뒤 알아채기 전 프레임에서는 커서를 누른 자리에', () => {
+    expect(pointerAt(frames, 1.3)).toEqual({ pointer: { x: 0.2, y: 0.3 }, click: { x: 0.2, y: 0.3, key: 'b' } })
+  })
+  it('알아챈 프레임부터는 그 프레임의 위치, 링은 누른 자리', () => {
+    expect(pointerAt(frames, 1.6)).toEqual({ pointer: { x: 0.4, y: 0.4, click: { x: 0.2, y: 0.3, atSec: 1.2 } }, click: { x: 0.2, y: 0.3, key: 'b' } })
+  })
+  it('클릭이 끝나면 커서만', () => {
+    expect(pointerAt(frames, 2.6)).toEqual({ pointer: { x: 0.9, y: 0.9 }, click: undefined })
+    expect(pointerAt(frames, 1.1)).toEqual({ pointer: undefined, click: undefined })
   })
 })

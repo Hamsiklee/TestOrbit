@@ -19,7 +19,7 @@ interface Props {
   badge?: ReactNode
   /** 실제 화면 위 마우스 위치(화면 비율 0~1) */
   pointer?: { x: number; y: number }
-  /** 방금 누른 곳(화면 비율). key가 바뀌면 클릭 링이 다시 퍼진다 */
+  /** 방금 누른 곳(화면 비율). key가 바뀌면 "클릭!" 표시가 다시 뜬다 */
   pointerClick?: { x: number; y: number; key: string }
 }
 
@@ -46,9 +46,15 @@ export function VirtualScreen({ url, frame, image, click, badge, pointer, pointe
           // 마우스 표시가 이미지와 같은 상자를 쓰도록 이미지 크기에 딱 맞춘다(전체 화면에서도)
           <div className="relative mx-auto w-fit max-w-full">
             <img src={image} alt="" className="block h-auto w-full" />
+            {/* 누른 자리는 커서 끝이 가리키고, 글자는 누른 버튼을 가리지 않게 화살표 오른쪽 아래에 */}
             {pointerClick && (
-              <span key={pointerClick.key} className="click-ring pointer-events-none absolute -mt-7 -ml-7 size-14" style={{ left: `${pointerClick.x * 100}%`, top: `${pointerClick.y * 100}%` }} aria-hidden="true">
-                <span className="absolute inset-[22px] rounded-full bg-sun shadow-[0_0_14px_var(--color-sun)]" />
+              <span
+                key={pointerClick.key}
+                className="click-label pointer-events-none absolute mt-4 ml-4 rounded-full bg-sun px-2 py-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap text-void shadow-[0_2px_8px_rgb(0_0_0/0.45)]"
+                style={{ left: `${pointerClick.x * 100}%`, top: `${pointerClick.y * 100}%` }}
+                aria-hidden="true"
+              >
+                클릭!
               </span>
             )}
             {pointer && (
