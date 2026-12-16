@@ -3,12 +3,14 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { extname, isAbsolute, join } from 'node:path'
+import { withSetup } from '../shared/project.ts'
 import type { RunnerEvent } from '../shared/run.ts'
 import { findDangerWords, isHttpUrl, stepError, type Step } from '../shared/steps.ts'
 import { analyzeRun } from './analyze.ts'
 import { egoVersion } from './ego.ts'
 import { generateSteps } from './generate.ts'
 import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, reorderTests, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
+import { exportRun } from './report.ts'
 import { applyEvent, currentRun, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
 
 const PORT = Number(process.env.PORT) || 4317
@@ -69,8 +71,18 @@ function cleanTest(body: { title?: string; url?: string; steps?: Step[] }): { er
   if (steps.length === 0 || steps.length > 50) return { error: '단계는 1~50개여야 합니다.' }
   const bad = steps.findIndex((s) => stepError(s, body.url!))
   if (bad >= 0) return { error: `${bad + 1}단계: ${stepError(steps[bad], body.url)}` }
-  const clean = steps.map(({ id, type, title, target, value }) => ({ id: String(id), type, title, target, value }))
+  const clean = steps.map(pickStep)
   return { title: body.title?.trim() || clean[0].title, url: body.url, steps: clean }
+}
+
+const pickStep = ({ id, type, title, target, value }: Step): Step => ({ id: String(id), type, title, target, value })
+
+/** 공통 시작 단계 검사(0~20개). 문제가 없으면 정리된 단계를 돌려준다 */
+function cleanSetup(steps: unknown, baseUrl: string): { error: string } | { steps: Step[] } {
+  if (!Array.isArray(steps) || steps.length > 20) return { error: '공통 시작 단계는 20개까지입니다.' }
+  const bad = steps.findIndex((s: Step) => stepError(s, baseUrl))
+  if (bad >= 0) return { error: `공통 ${bad + 1}단계: ${stepError(steps[bad] as Step, baseUrl)}` }
+  return { steps: (steps as Step[]).map(pickStep) }
 }
 
 const busyError = '이미 실행 중인 테스트가 있습니다. 끝난 뒤 다시 실행하세요.'
@@ -138,13 +150,16 @@ createServer(async (req, res) => {
           return json(res, 200, {})
         }
         if (req.method === 'POST') {
-          const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string }
+          const body = (await readBody(req)) as { name?: string; url?: string; sourceDir?: string; setupSteps?: unknown }
           if (body.url !== undefined && !isHttpUrl(body.url)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
+          // setupSteps: 안 보내면 그대로, 빈 배열이면 지움. 주소는 바뀌기 전 주소 기준(저장 뒤 새 주소로 따라 바뀐다)
+          const setup = body.setupSteps === undefined ? undefined : cleanSetup(body.setupSteps, project.url)
+          if (setup && 'error' in setup) return json(res, 400, setup)
           // sourceDir: 안 보내면 그대로, 빈 문자열이면 지움
           const sourceDir = body.sourceDir === undefined ? undefined : body.sourceDir.trim() || null
           const dirError = sourceDir && (await sourceDirError(sourceDir))
           if (dirError) return json(res, 400, { error: dirError })
-          const retargeted = await updateProject(project, { name: body.name?.trim() || undefined, url: body.url, sourceDir })
+          const retargeted = await updateProject(project, { name: body.name?.trim() || undefined, url: body.url, sourceDir, setupSteps: setup?.steps })
           return json(res, 200, { project, retargeted })
         }
       }
@@ -162,7 +177,7 @@ createServer(async (req, res) => {
         if (project.tests.length === 0) return json(res, 400, { error: '실행할 테스트가 없습니다.' })
         const { confirmDanger } = (await readBody(req)) as { confirmDanger?: boolean }
         const danger = project.tests.flatMap((t) => {
-          const words = findDangerWords(t.steps)
+          const words = findDangerWords(withSetup(project.setupSteps, t.steps))
           return words.length ? [{ testId: t.id, title: t.title, words }] : []
         })
         if (danger.length && confirmDanger !== true) return json(res, 400, { error: '위험할 수 있는 클릭 단계가 있어 확인이 필요합니다.', danger })
@@ -184,7 +199,7 @@ createServer(async (req, res) => {
           if (!ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
           if (isBusy() || currentBatch()) return json(res, 409, { error: busyError })
           const { confirmDanger } = (await readBody(req)) as { confirmDanger?: boolean }
-          const words = findDangerWords(test.steps)
+          const words = findDangerWords(withSetup(project.setupSteps, test.steps))
           if (words.length && confirmDanger !== true) return json(res, 400, { error: '위험할 수 있는 클릭 단계가 있어 확인이 필요합니다.', danger: [{ testId: test.id, title: test.title, words }] })
           const record = await runTest(project, test, PORT).catch((e: Error) => e)
           if (record instanceof Error) {
@@ -226,6 +241,11 @@ createServer(async (req, res) => {
 
       const record = await readRun(id)
       if (!record) return json(res, 404, { error: '실행 기록이 없습니다.' })
+      if (parts[3] === 'export' && !parts[4]) {
+        if (record.status === 'running') return json(res, 409, { error: '실행이 끝난 뒤 내보낼 수 있습니다.' })
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="testorbit-${id}.html"` })
+        return res.end(await exportRun(record))
+      }
       if (parts[3] !== 'events') return json(res, 200, record)
 
       // SSE: 실행 중이면 진행 상황(run)과 화면(frame)을 계속 보내고, 끝난 기록은 한 번 보내고 닫는다

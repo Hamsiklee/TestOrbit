@@ -7,6 +7,9 @@ export interface EgoPage {
   click(selector: string, opts?: { timeout?: number; label?: string }): Promise<unknown>
   fill(selector: string, value: string, opts?: { clearFirst?: boolean; timeout?: number }): Promise<unknown>
   press(selector: string, chord: string, opts?: { timeout?: number }): Promise<unknown>
+  selectOption(selector: string, value: string, opts?: { timeout?: number }): Promise<unknown>
+  /** 대상을 화면 안으로 가져온 뒤 마우스를 올린다 (스크롤 단계에 쓴다) */
+  hover(selector: string, opts?: { timeout?: number; label?: string }): Promise<unknown>
   keyboard: { press(chord: string): Promise<unknown> }
   waitForSelector(selector: string, opts?: { timeout?: number; state?: 'visible' }): Promise<unknown>
   waitForTimeout(ms: number): Promise<unknown>
@@ -45,6 +48,20 @@ export async function runStep(page: EgoPage, step: Step, baseUrl: string): Promi
       return
     case 'fill':
       await page.fill(target, value, { clearFirst: true, timeout: ACTION_TIMEOUT })
+      return
+    case 'select':
+      await page.selectOption(target, value, { timeout: ACTION_TIMEOUT })
+      return
+    case 'scroll':
+      if (target) await page.hover(target, { timeout: ACTION_TIMEOUT, label: step.title.slice(0, 30) })
+      else await page.evaluate((y: number) => window.scrollBy(0, y), Number(value))
+      return
+    case 'expectVisible':
+      try {
+        await page.waitForSelector(target, { state: 'visible', timeout: EXPECT_TIMEOUT })
+      } catch {
+        throw new StepFailure(`'${target}' 요소가 보이지 않습니다.`, '요소가 보임', '보이지 않음 (5초 기다림)')
+      }
       return
     case 'press':
       if (target) await page.press(target, value.trim(), { timeout: ACTION_TIMEOUT })

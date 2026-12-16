@@ -1,4 +1,4 @@
-// 프로젝트(태양계)와 그 안의 테스트(행성). data/projects.json 과 data/batches.json 의 모양.
+// 프로젝트와 그 안의 테스트. data/projects.json 과 data/batches.json 의 모양.
 import type { RunStatus } from './run.ts'
 import type { Step } from './steps.ts'
 
@@ -19,8 +19,15 @@ export interface Project {
   url: string
   /** 이 PC의 소스 폴더(절대 경로). 실패 원인 분석이 읽는다 */
   sourceDir?: string
+  /** 모든 테스트 앞에 먼저 실행하는 단계(예: 로그인). 없으면 빈 것과 같다 */
+  setupSteps?: Step[]
   createdAt: string
   tests: TestCase[]
+}
+
+/** 실행할 단계 목록: 공통 시작 단계를 앞에 붙인다. 테스트 단계와 id가 겹치지 않게 하고 제목으로 구분한다 */
+export function withSetup(setup: Step[] | undefined, steps: Step[]): Step[] {
+  return [...(setup ?? []).map((s) => ({ ...s, id: `setup-${s.id}`, title: `[공통] ${s.title}` })), ...steps]
 }
 
 /** ids가 tests의 id를 빠짐·중복 없이 담은 순열이면 그 순서로, 아니면 null */
@@ -74,8 +81,24 @@ export interface TestSummary extends TestCase {
   lastRun?: { id: string; status: RunStatus; startedAt: string; durationSec: number }
 }
 
+/** 전체 실행 안의 테스트 하나의 결과. prev: 같은 프로젝트의 직전 전체 실행에서 그 테스트의 결과 */
+export interface BatchResult {
+  testId: string
+  runId: string
+  status: RunStatus
+  prev?: RunStatus
+}
+
 /** 화면용: 프로젝트 + 테스트 요약 + 가장 최근 전체 실행 */
 export interface ProjectView extends Omit<Project, 'tests'> {
   tests: TestSummary[]
-  batch?: BatchRecord & { results: { testId: string; runId: string; status: RunStatus }[] }
+  batch?: BatchRecord & { results: BatchResult[] }
+}
+
+/** 직전 전체 실행과 비교: 새로 깨짐(성공→실패)과 다시 됨(실패→성공) */
+export function batchChanges(results: BatchResult[]) {
+  return {
+    broken: results.filter((r) => r.prev === 'passed' && r.status === 'failed'),
+    fixed: results.filter((r) => r.prev === 'failed' && r.status === 'passed'),
+  }
 }

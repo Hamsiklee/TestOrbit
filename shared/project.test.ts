@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { reorderedTests, retargetTests, type TestCase } from './project.ts'
+import { batchChanges, reorderedTests, retargetTests, withSetup, type TestCase } from './project.ts'
+import type { Step } from './steps.ts'
 
 const t = (id: string, url = 'http://localhost:5173', goto?: string): TestCase => ({
   id,
@@ -39,5 +40,32 @@ describe('retargetTests', () => {
   it('localhost:51730처럼 앞글자만 같은 주소는 안 바꾼다', () => {
     const ts = [t('a', 'http://localhost:51730')]
     expect(retargetTests(ts, 'http://localhost:5173', 'https://uat.example.com')).toBe(0)
+  })
+})
+
+describe('withSetup', () => {
+  const s = (id: string, title: string): Step => ({ id, type: 'click', title, target: 'text=x' })
+  it('공통 단계가 없으면 테스트 단계 그대로', () => {
+    const steps = [s('b', '담기')]
+    expect(withSetup(undefined, steps)).toEqual(steps)
+    expect(withSetup([], steps)).toEqual(steps)
+  })
+  it('공통 단계를 앞에 붙이고 id와 제목을 구분한다', () => {
+    const setup = [s('a', '로그인')]
+    const out = withSetup(setup, [s('b', '담기')])
+    expect(out.map((x) => [x.id, x.title])).toEqual([
+      ['setup-a', '[공통] 로그인'],
+      ['b', '담기'],
+    ])
+    expect(setup[0]).toEqual(s('a', '로그인'))
+  })
+})
+
+describe('batchChanges', () => {
+  const r = (testId: string, status: 'passed' | 'failed' | 'running', prev?: 'passed' | 'failed' | 'running') => ({ testId, runId: `r-${testId}`, status, prev })
+  it('직전 성공→이번 실패는 새로 깨짐, 직전 실패→이번 성공은 다시 됨', () => {
+    const { broken, fixed } = batchChanges([r('a', 'failed', 'passed'), r('b', 'passed', 'failed'), r('c', 'failed', 'failed'), r('d', 'failed'), r('e', 'running', 'passed'), r('f', 'passed', 'passed')])
+    expect(broken.map((x) => x.testId)).toEqual(['a'])
+    expect(fixed.map((x) => x.testId)).toEqual(['b'])
   })
 })

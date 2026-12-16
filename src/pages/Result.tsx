@@ -76,11 +76,16 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
             </dl>
           </div>
         </div>
-        {run.testId && (
-          <button type="button" className={`${btn.primary} shrink-0`} disabled={runner.starting} onClick={() => runner.run()}>
-            {runner.starting ? '실행 준비 중…' : '다시 실행'}
-          </button>
-        )}
+        <div className="flex shrink-0 gap-2">
+          <a href={`/api/runs/${run.id}/export`} download className={btn.secondary}>
+            HTML로 내보내기
+          </a>
+          {run.testId && (
+            <button type="button" className={btn.primary} disabled={runner.starting} onClick={() => runner.run()}>
+              {runner.starting ? '실행 준비 중…' : '다시 실행'}
+            </button>
+          )}
+        </div>
       </div>
       {runner.error && (
         <p role="alert" className="rounded-xl border border-fail/40 bg-fail/10 px-4 py-3 text-body text-ink">

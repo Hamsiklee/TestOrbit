@@ -1,12 +1,13 @@
 // 테스트 단계의 모양과 검사. 화면(src)과 서버(server)가 같이 쓴다.
 
-export const stepTypes = ['goto', 'click', 'fill', 'press', 'wait', 'expectText', 'expectUrl'] as const
+export const stepTypes = ['goto', 'click', 'fill', 'select', 'press', 'scroll', 'wait', 'expectText', 'expectVisible', 'expectUrl'] as const
 export type StepType = (typeof stepTypes)[number]
 
 /**
  * 단계 하나. target은 Ego 선택자(`text=...`, `loc=role:...`, CSS), value는 종류마다 뜻이 다르다.
  * goto: value=주소 / click: target / fill: target+value / press: value=키, target=선택(없으면 현재 포커스)
  * wait: target이 있으면 그 요소가 보일 때까지, 없으면 value 밀리초 / expectText: value=보여야 할 글자 / expectUrl: value=주소에 들어 있어야 할 글자
+ * select: target=선택 상자, value=고를 항목의 보이는 글자나 값 / expectVisible: target이 보여야 함 / scroll: target이 보이게, 없으면 value 픽셀만큼 아래로
  */
 export interface Step {
   id: string
@@ -20,11 +21,17 @@ export const stepTypeLabels: Record<StepType, string> = {
   goto: '페이지 열기',
   click: '클릭',
   fill: '입력',
+  select: '항목 고르기',
+  scroll: '스크롤',
+  expectVisible: '보이는지 확인',
   press: '키 누르기',
   wait: '기다리기',
   expectText: '글자 확인',
   expectUrl: '주소 확인',
 }
+
+/** 화면에서 새 단계를 만들 때 쓰는 id */
+export const newStepId = () => `s${crypto.randomUUID().slice(0, 8)}`
 
 export function isHttpUrl(value: string) {
   try {
@@ -57,6 +64,13 @@ export function stepError(step: Step, baseUrl: string): string | null {
       return target ? null : '클릭할 대상을 적어 주세요.'
     case 'fill':
       return target && step.value !== undefined ? null : '입력할 칸과 내용을 적어 주세요.'
+    case 'select':
+      return target && value ? null : '선택 상자와 고를 항목을 적어 주세요.'
+    case 'expectVisible':
+      return target ? null : '보여야 하는 요소의 선택자를 적어 주세요.'
+    case 'scroll':
+      if (target) return null
+      return value && Number(value) > 0 && Number(value) <= 10000 ? null : '스크롤할 대상이나 픽셀(1~10000)을 적어 주세요.'
     case 'press':
       return value ? null : '누를 키를 적어 주세요. 예: Enter'
     case 'wait':

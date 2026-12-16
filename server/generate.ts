@@ -44,18 +44,21 @@ function prompt(url: string, goal: string, snapshot: string) {
 대상 URL: ${url}
 목표: ${goal}
 
-단계 종류(정확히 이 7개만):
+단계 종류(정확히 이 10개만):
 - goto: value=열 주소(대상 URL 기준 상대 경로 가능). 첫 단계는 대상 URL을 여는 goto.
 - click: target=클릭할 요소의 선택자
 - fill: target=입력칸 선택자, value=넣을 글자
+- select: target=선택 상자(<select>) 선택자, value=고를 항목의 보이는 글자나 값
+- scroll: target=화면 안으로 가져올 요소 선택자, 또는 value=아래로 스크롤할 픽셀(최대 10000). 클릭·입력은 알아서 스크롤하므로 그 앞에는 넣지 않는다
 - press: value=키(예: Enter), target=선택(없으면 현재 포커스)
 - wait: target=보일 때까지 기다릴 선택자, 또는 value=밀리초(최대 30000)
 - expectText: value=화면에 보여야 하는 글자
+- expectVisible: target=화면에 보여야 하는 요소의 선택자
 - expectUrl: value=주소에 들어 있어야 하는 글자
 
 선택자 형식(Ego 브라우저): text=글자(부분 일치, 대소문자 무시), text="정확한 글자", loc=role:button[name='이름'], loc=role:link[name*='일부'], loc=css:.class, CSS 선택자.
 선택자는 정확히 한 요소에 맞아야 한다. 같은 글자가 여러 곳에 있으면 role과 이름으로 좁히거나 ">> nth=0" 을 붙인다.
-title은 사람이 읽을 짧은 한국어 문장. 목표의 결과를 expectText나 expectUrl로 마지막에 확인한다. 단계는 3~12개.
+title은 사람이 읽을 짧은 한국어 문장. 목표의 결과를 expectText, expectVisible, expectUrl 중 하나로 마지막에 확인한다. 단계는 3~12개.
 결제·주문·삭제처럼 되돌릴 수 없는 동작은 목표에 분명히 있을 때만 넣는다.
 
 시작 페이지의 접근성 스냅숏(앞부분):

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { reorderedTests, retargetTests, type BatchRecord, type Project, type ProjectView, type TestCase } from '../shared/project.ts'
+import { reorderedTests, retargetTests, withSetup, type BatchRecord, type BatchResult, type Project, type ProjectView, type TestCase } from '../shared/project.ts'
 import type { Step } from '../shared/steps.ts'
 import { isBusy, listRuns, readRun, saveRun, startRun, stopRun, waitForRun } from './runs.ts'
 
@@ -61,10 +61,17 @@ export async function loadProjects() {
 export const getProject = (id: string) => projects.find((p) => p.id === id) ?? null
 export const getTest = (project: Project, id: string) => project.tests.find((t) => t.id === id) ?? null
 
-/** 프로젝트에 테스트별 마지막 실행과 최근 전체 실행 결과를 붙인다 */
+/** 프로젝트에 테스트별 마지막 실행과 최근 전체 실행 결과(직전 전체 실행의 결과를 prev로)를 붙인다 */
 async function view(project: Project): Promise<ProjectView> {
   const runs = await listRuns() // 최근 순
-  const batch = batches.findLast((b) => b.projectId === project.id)
+  const mine = batches.filter((b) => b.projectId === project.id)
+  const batch = mine.at(-1)
+  const resultsOf = (b: BatchRecord): BatchResult[] =>
+    b.runIds.flatMap((id) => {
+      const r = runs.find((x) => x.id === id)
+      return r?.testId ? [{ testId: r.testId, runId: r.id, status: r.status }] : []
+    })
+  const prev = mine.length > 1 ? resultsOf(mine.at(-2)!) : []
   return {
     ...project,
     tests: project.tests.map((t) => {
@@ -73,10 +80,7 @@ async function view(project: Project): Promise<ProjectView> {
     }),
     batch: batch && {
       ...batch,
-      results: batch.runIds.flatMap((id) => {
-        const r = runs.find((x) => x.id === id)
-        return r?.testId ? [{ testId: r.testId, runId: r.id, status: r.status }] : []
-      }),
+      results: resultsOf(batch).map((r) => ({ ...r, prev: prev.find((p) => p.testId === r.testId)?.status })),
     },
   }
 }
@@ -95,12 +99,17 @@ export async function createProject(input: { name: string; url: string; sourceDi
   return p
 }
 
-/** 주소가 바뀌면 테스트 주소도 따라간다. 바뀐 테스트 수를 돌려준다. sourceDir가 null이면 지운다 */
-export async function updateProject(p: Project, patch: { name?: string; url?: string; sourceDir?: string | null }) {
+/** 주소가 바뀌면 테스트와 공통 시작 단계의 주소도 따라간다. 바뀐 테스트 수를 돌려준다. sourceDir가 null이면 지운다. setupSteps가 빈 배열이면 지운다 */
+export async function updateProject(p: Project, patch: { name?: string; url?: string; sourceDir?: string | null; setupSteps?: Step[] }) {
   let retargeted = 0
   if (patch.name) p.name = patch.name
+  if (patch.setupSteps) {
+    if (patch.setupSteps.length) p.setupSteps = patch.setupSteps
+    else delete p.setupSteps
+  }
   if (patch.url && patch.url !== p.url) {
     retargeted = retargetTests(p.tests, p.url, patch.url)
+    if (p.setupSteps) retargetTests([{ url: '', steps: p.setupSteps } as unknown as TestCase], p.url, patch.url)
     p.url = patch.url
   }
   if (patch.sourceDir === null) delete p.sourceDir
@@ -141,7 +150,7 @@ export async function deleteTest(p: Project, t: TestCase) {
 }
 
 export const runTest = (p: Project, t: TestCase, port: number, batchId?: string) =>
-  startRun({ title: t.title, url: t.url, steps: t.steps, projectId: p.id, testId: t.id, batchId }, port)
+  startRun({ title: t.title, url: t.url, steps: withSetup(p.setupSteps, t.steps), projectId: p.id, testId: t.id, batchId }, port)
 
 export const currentBatch = () => batches.find((b) => b.status === 'running') ?? null
 

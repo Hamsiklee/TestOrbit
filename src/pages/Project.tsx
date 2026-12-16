@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import type { ProjectView, TestSummary } from '../../shared/project.ts'
+import { batchChanges, type ProjectView, type TestSummary } from '../../shared/project.ts'
 import { ProjectSettingsForm } from '../components/ProjectSettingsForm'
 import { Crumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
@@ -86,6 +86,8 @@ export function Project() {
   const egoReady = status !== null && status !== 'offline' && !!status.ego
   const queued = batchRunning ? new Set(batch.testIds.filter((id) => id !== batch.current && !batch.results.some((r) => r.testId === id))) : undefined
   const showSummary = batch && !batchRunning && dismissed !== batch.id
+  // 직전 전체 실행에선 됐는데 이번에 깨진 테스트의 실행 id. 그 뒤에 다시 돌렸으면 표시하지 않는다
+  const brokenRuns = new Set(batch && !batchRunning ? batchChanges(batch.results).broken.map((r) => r.runId) : [])
 
   return (
     <div className="flex flex-col gap-5">
@@ -161,7 +163,10 @@ export function Project() {
                   <span className="w-4 shrink-0 text-right text-caption text-mute tabular-nums">{i + 1}</span>
                   <TestDot state={state} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body text-ink">{t.title}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-body text-ink">{t.title}</span>
+                      {t.lastRun && brokenRuns.has(t.lastRun.id) && <span className="shrink-0 rounded-full border border-fail/40 px-2 text-caption leading-5 text-fail">새로 깨짐</span>}
+                    </span>
                     <span className="block text-caption text-mute">{t.lastRun ? dateFmt.format(new Date(t.lastRun.startedAt)) : '아직 안 돌림'}</span>
                   </span>
                   <span className="hidden text-caption text-mute tabular-nums sm:block">단계 {t.steps.length}</span>
@@ -232,6 +237,8 @@ function BatchSummary({ batch, tests, onDismiss }: { batch: NonNullable<ProjectV
   const passed = batch.results.filter((r) => r.status === 'passed').length
   const failed = batch.results.filter((r) => r.status === 'failed')
   const ok = failed.length === 0 && batch.status === 'done'
+  const { broken, fixed } = batchChanges(batch.results)
+  const name = (testId: string) => tests.find((t) => t.id === testId)?.title ?? testId
   return (
     <section className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 text-body text-ink ${ok ? 'border-pass/35 bg-pass/[0.07]' : 'border-fail/35 bg-fail/[0.07]'}`} aria-label="전체 실행 결과">
       <span className={`size-1.5 shrink-0 rounded-full ${ok ? 'bg-pass' : 'bg-fail'}`} aria-hidden="true" />
@@ -240,15 +247,27 @@ function BatchSummary({ batch, tests, onDismiss }: { batch: NonNullable<ProjectV
         <span className="ml-2 text-meta text-mute">{dateFmt.format(new Date(batch.startedAt))}</span>
       </span>
       {failed.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap gap-1.5" aria-label="실패한 테스트">
           {failed.map((r) => (
             <li key={r.runId}>
-              <Link to={`/app/runs/${r.runId}/result`} className="inline-flex h-7 items-center rounded-full border border-fail/40 bg-panel px-2.5 text-meta text-fail transition-colors hover:bg-fail/10">
-                {tests.find((t) => t.id === r.testId)?.title ?? r.testId}
+              <Link to={`/app/runs/${r.runId}/result`} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-fail/40 bg-panel px-2.5 text-meta text-fail transition-colors hover:bg-fail/10">
+                {broken.includes(r) && <span className="font-semibold">새로 깨짐</span>}
+                {name(r.testId)}
               </Link>
             </li>
           ))}
         </ul>
+      )}
+      {(broken.length > 0 || fixed.length > 0) && (
+        <span className="text-meta text-ink-2">
+          지난 전체 실행과 비교:
+          {broken.length > 0 && <span className="ml-1.5 font-semibold text-fail">새로 깨짐 {broken.length}</span>}
+          {fixed.length > 0 && (
+            <span className="ml-1.5 font-semibold text-pass" title={fixed.map((r) => name(r.testId)).join(', ')}>
+              다시 됨 {fixed.length}
+            </span>
+          )}
+        </span>
       )}
       <button type="button" onClick={onDismiss} className="ml-auto text-meta text-mute underline-offset-4 hover:text-ink hover:underline">
         닫기

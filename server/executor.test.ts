@@ -16,13 +16,18 @@ function fakePage(fail: string[] = []) {
     click: rec('click'),
     fill: rec('fill'),
     press: rec('press'),
+    selectOption: rec('selectOption'),
+    hover: rec('hover'),
     keyboard: { press: rec('keyboard.press') },
     waitForSelector: rec('waitForSelector'),
     waitForTimeout: rec('waitForTimeout'),
     waitForFunction: rec('waitForFunction'),
     waitForURL: rec('waitForURL'),
     url: async () => 'http://localhost:5173/',
-    evaluate: async () => null,
+    evaluate: async (_fn: unknown, arg: unknown) => {
+      calls.push(['evaluate', arg])
+      return null
+    },
   } as unknown as EgoPage
   return { page, calls }
 }
@@ -66,6 +71,25 @@ describe('단계 실행기', () => {
     await expect(runStep(page, step({ type: 'expectText', value: '1개' }), base)).rejects.toMatchObject({ expected: "'1개' 글자가 보임" })
     await expect(runStep(page, step({ type: 'expectUrl', value: '/cart' }), base)).rejects.toMatchObject({ actual: 'http://localhost:5173/' })
   })
+
+  it('항목 고르기·보이는지 확인·스크롤', async () => {
+    const { page, calls } = fakePage()
+    await runStep(page, step({ type: 'select', target: '#size', value: 'M' }), base)
+    await runStep(page, step({ type: 'expectVisible', target: 'text=담았습니다' }), base)
+    await runStep(page, step({ type: 'scroll', target: 'text=리뷰' }), base)
+    await runStep(page, step({ type: 'scroll', value: '600' }), base)
+    expect(calls).toEqual([
+      ['selectOption', '#size', 'M'],
+      ['waitForSelector', 'text=담았습니다'],
+      ['hover', 'text=리뷰'],
+      ['evaluate', 600],
+    ])
+  })
+
+  it('보이는지 확인이 실패하면 기대값과 실제값을 남긴다', async () => {
+    const { page } = fakePage(['waitForSelector'])
+    await expect(runStep(page, step({ type: 'expectVisible', target: '#done' }), base)).rejects.toMatchObject({ expected: '요소가 보임', actual: '보이지 않음 (5초 기다림)' })
+  })
 })
 
 describe('단계 검사', () => {
@@ -75,6 +99,12 @@ describe('단계 검사', () => {
     expect(stepError(step({ type: 'click' }), base)).not.toBeNull()
     expect(stepError(step({ type: 'wait', value: '999999' }), base)).not.toBeNull()
     expect(stepError(step({ type: 'expectText', value: '완료' }), base)).toBeNull()
+    expect(stepError(step({ type: 'select', target: '#size' }), base)).not.toBeNull()
+    expect(stepError(step({ type: 'select', target: '#size', value: 'M' }), base)).toBeNull()
+    expect(stepError(step({ type: 'expectVisible' }), base)).not.toBeNull()
+    expect(stepError(step({ type: 'scroll', value: '0' }), base)).not.toBeNull()
+    expect(stepError(step({ type: 'scroll', value: '600' }), base)).toBeNull()
+    expect(stepError(step({ type: 'scroll', target: 'text=리뷰' }), base)).toBeNull()
   })
 })
 

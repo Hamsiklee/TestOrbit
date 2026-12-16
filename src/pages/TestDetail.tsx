@@ -100,6 +100,7 @@ export function TestDetail() {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Panel className="p-5">
           <h3 className="text-body font-semibold">단계 {test.steps.length}개</h3>
+          {!!view.setupSteps?.length && <p className="mt-1 text-meta text-mute">공통 시작 단계 {view.setupSteps.length}개가 먼저 실행됩니다. 프로젝트 설정에서 바꿉니다.</p>}
           <div className="mt-3">
             <StepPreview steps={test.steps} />
           </div>
