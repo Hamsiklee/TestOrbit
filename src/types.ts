@@ -48,3 +48,14 @@ export interface RunDetail extends RunSummary {
   /** "원인 찾기" 결과. 소개 페이지 모의 데이터는 예시 값 */
   analysis?: RunAnalysis
 }
+
+/** 내보낸 HTML 파일 한 건 (server/exports.ts의 ExportItem과 같은 모양). size는 바이트 */
+export interface ExportItem {
+  id: string
+  runId: string
+  title: string
+  file: string
+  createdAt: string
+  missing: boolean
+  size: number
+}

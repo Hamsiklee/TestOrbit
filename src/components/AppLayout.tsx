@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router'
 import { api, type ServerStatus } from '../lib/api'
+import { Downloads } from './Downloads'
 import { Logo } from './ui'
 
 const icons = {
@@ -86,7 +87,10 @@ export function AppLayout() {
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-line bg-void/90 px-8">
           <h1 className="text-[18px] leading-[26px] font-semibold">{title}</h1>
-          <ServerChip status={status} />
+          <div className="flex items-center gap-3">
+            <Downloads />
+            <ServerChip status={status} />
+          </div>
         </header>
         {status === 'offline' && (
           <p role="alert" className="border-b border-fail/40 bg-fail/10 px-8 py-3 text-body text-ink">

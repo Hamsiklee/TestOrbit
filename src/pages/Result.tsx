@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import type { ProjectView } from '../../shared/project.ts'
 import { FailureAnalysis } from '../components/FailureAnalysis'
 import { RunCrumb } from '../components/RunCrumb'
+import { EXPORTED_EVENT } from '../components/Downloads'
 import { DangerConfirm } from '../components/StepPreview'
 import { StepList } from '../components/RunView'
 import { btn } from '../components/styles'
@@ -12,7 +13,7 @@ import { api, runFileUrl } from '../lib/api'
 import { activeStepAt, formatClock, frameAt, keyAt, pointerAt } from '../lib/timeline'
 import { usePlayback } from '../lib/usePlayback'
 import { useRunTest } from '../lib/useRunTest'
-import type { RunDetail } from '../types'
+import type { ExportItem, RunDetail } from '../types'
 import { RunNotFound } from './LiveRun'
 
 export function Result() {
@@ -41,6 +42,20 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
   const failedStep = run.failure && run.steps.find((s) => s.id === run.failure!.stepId)
   const passed = run.status === 'passed'
   const playerRef = useRef<HTMLDivElement>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const exportHtml = async () => {
+    setExporting(true)
+    setExportError('')
+    try {
+      const detail = await api<ExportItem>(`/runs/${run.id}/export`, {})
+      window.dispatchEvent(new CustomEvent(EXPORTED_EVENT, { detail }))
+    } catch (e) {
+      setExportError((e as Error).message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -81,9 +96,9 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
-          <a href={`/api/runs/${run.id}/export`} download className={btn.secondary}>
-            HTML로 내보내기
-          </a>
+          <button type="button" className={btn.secondary} disabled={exporting} onClick={exportHtml}>
+            {exporting ? '내보내는 중…' : 'HTML로 내보내기'}
+          </button>
           {run.testId && (
             <button type="button" className={btn.primary} disabled={runner.starting} onClick={() => runner.run()}>
               {runner.starting ? '실행 준비 중…' : '다시 실행'}
@@ -91,9 +106,9 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
           )}
         </div>
       </Panel>
-      {runner.error && (
+      {(runner.error || exportError) && (
         <p role="alert" className="rounded-xl border border-fail/40 bg-fail/10 px-4 py-3 text-body text-ink">
-          {runner.error}
+          {runner.error || exportError}
         </p>
       )}
       {runner.danger && <DangerConfirm items={runner.danger} onConfirm={() => runner.run(true)} onCancel={runner.dismiss} starting={runner.starting} />}
