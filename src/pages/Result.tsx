@@ -13,6 +13,7 @@ import { VirtualScreen } from '../components/VirtualScreen'
 import { api, runFileUrl } from '../lib/api'
 import { activeStepAt, formatClock, frameAt, keyAt, pointerAt } from '../lib/timeline'
 import { runSummaryText } from '../lib/summary'
+import { playerKey } from '../lib/shortcuts'
 import { usePlayback } from '../lib/usePlayback'
 import { useRunTest } from '../lib/useRunTest'
 import type { ExportItem, RunDetail } from '../types'
@@ -38,6 +39,23 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
   }, [run.projectId, run.status])
   const total = run.durationSec
   const player = usePlayback(total)
+  // 최신 값을 ref로 들고 있어 keydown 리스너는 한 번만 등록한다
+  const keyRef = useRef({ player, total })
+  useEffect(() => {
+    keyRef.current = { player, total }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const k = playerKey({ key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, target: e.target as HTMLElement | null })
+      if (!k) return
+      e.preventDefault()
+      const { player: p, total: tot } = keyRef.current
+      if (k === 'toggle') p.toggle()
+      else p.seek(k === 'back' ? Math.max(0, p.t - 5) : Math.min(tot, p.t + 5))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const current = activeStepAt(run.steps, player.t)
   const frame = frameAt(run.frames, player.t)
   const mouse = pointerAt(run.frames, player.t)
@@ -177,6 +195,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
                 ))}
               </div>
             </div>
+            <p className="mt-2 text-caption text-mute">Space 재생 · ←/→ 5초</p>
           </div>
         </Panel>
 

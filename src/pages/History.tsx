@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { btn } from '../components/styles'
+import { btn, field } from '../components/styles'
 import { Loading, Panel, StatusBadge } from '../components/ui'
 import { formatClock } from '../lib/timeline'
 import { api } from '../lib/api'
+import { matchesQuery } from '../lib/shortcuts'
 import type { ProjectView } from '../../shared/project.ts'
 import type { RunStatus, RunSummary } from '../types'
 
@@ -18,6 +19,7 @@ const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric'
 export function History() {
   const navigate = useNavigate()
   const [filter, setFilter] = useState<RunStatus | 'all'>('all')
+  const [query, setQuery] = useState('')
   const [runs, setRuns] = useState<RunSummary[] | null>(null)
   const [projects, setProjects] = useState<ProjectView[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -27,7 +29,7 @@ export function History() {
   }, [])
   if (!runs) return error ? <p role="alert" className="text-body text-fail">{error}</p> : <Loading>실행 기록을 불러오는 중입니다.</Loading>
 
-  const shown = runs.filter((r) => filter === 'all' || r.status === filter)
+  const shown = runs.filter((r) => (filter === 'all' || r.status === filter) && matchesQuery(r, query))
   const projectName = (id?: string) => projects.find((p) => p.id === id)?.name
   // 전체 실행으로 돌린 기록은 묶음 머리글 아래 모아 보여 준다 (기록은 최근 순이라 같은 묶음이 붙어 있다)
   const batchSummary = (batchId: string) => {
@@ -52,6 +54,14 @@ export function History() {
             </button>
           ))}
         </div>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="실행 기록 검색"
+          placeholder="테스트 이름이나 주소"
+          className={`${field} h-10 max-w-xs`}
+        />
       </div>
 
       <Panel className="overflow-hidden">
@@ -109,7 +119,7 @@ export function History() {
         </table>
         {shown.length === 0 && (
           <div className="flex flex-col items-center gap-4 px-5 py-14 text-center">
-            <p className="text-body text-mute">{runs.length === 0 ? '아직 실행 기록이 없습니다. 새 테스트를 만들어 실행해 보세요.' : '이 조건에 맞는 실행 기록이 없습니다.'}</p>
+            <p className="text-body text-mute">{runs.length === 0 ? '아직 실행 기록이 없습니다. 새 테스트를 만들어 실행해 보세요.' : query.trim() ? '검색 결과가 없습니다.' : '이 조건에 맞는 실행 기록이 없습니다.'}</p>
             {runs.length === 0 && (
               <Link to="/app/new" className={btn.secondary}>
                 새 테스트 만들기
