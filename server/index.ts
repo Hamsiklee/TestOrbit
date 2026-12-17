@@ -10,10 +10,11 @@ import { analyzeRun } from './analyze.ts'
 import { generateSteps } from './generate.ts'
 import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, reorderTests, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
 import { repoError, syncRepo } from './repos.ts'
-import { exportRun } from './report.ts'
+import { findExport, listExports, removeExport, saveExport } from './exports.ts'
 import { findSourceDir } from './sourceDir.ts'
 import { applyEvent, currentRun, DATA_DIR, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
 import { checkTools, refreshPath } from './tools.ts'
+import { openPath, revealPath } from './winshell.ts'
 
 const PORT = Number(process.env.PORT) || 4317
 const DIST = join(import.meta.dirname, '..', 'dist')
@@ -257,6 +258,32 @@ createServer(async (req, res) => {
 
     if (route === 'GET /runs' && parts.length === 2) return json(res, 200, await listRuns())
 
+    if (req.method === 'POST' && parts[1] === 'runs' && parts[2] && parts[3] === 'export' && !parts[4] && safeName.test(parts[2])) {
+      const record = await readRun(parts[2])
+      if (!record) return json(res, 404, { error: '실행 기록이 없습니다.' })
+      if (record.status === 'running') return json(res, 409, { error: '실행이 끝난 뒤 내보낼 수 있습니다.' })
+      return json(res, 201, await saveExport(record))
+    }
+
+    if (route === 'GET /exports' && parts.length === 2) return json(res, 200, await listExports())
+    if (route === 'POST /open-data-dir') {
+      await openPath(DATA_DIR)
+      return json(res, 200, {})
+    }
+    if (parts[1] === 'exports' && parts[2] && safeName.test(parts[2])) {
+      const rec = findExport(parts[2])
+      if (!rec) return json(res, 404, { error: '내보내기 기록이 없습니다.' })
+      if (req.method === 'DELETE' && !parts[3]) {
+        await removeExport(rec.id)
+        return json(res, 200, {})
+      }
+      if (req.method === 'POST' && (parts[3] === 'open' || parts[3] === 'reveal')) {
+        if (!(await stat(rec.file).catch(() => null))) return json(res, 410, { error: '파일이 없습니다. 지워졌거나 옮겨졌습니다.' })
+        await (parts[3] === 'open' ? openPath : revealPath)(rec.file)
+        return json(res, 200, {})
+      }
+    }
+
     // 실패 원인 찾기: 프로젝트에 소스 폴더가 있어야 한다. 실행기와 무관하므로 다른 실행 중에도 된다
     if (req.method === 'POST' && parts[1] === 'runs' && parts[2] && parts[3] === 'analyze' && safeName.test(parts[2])) {
       const record = await readRun(parts[2])
@@ -281,11 +308,6 @@ createServer(async (req, res) => {
 
       const record = await readRun(id)
       if (!record) return json(res, 404, { error: '실행 기록이 없습니다.' })
-      if (parts[3] === 'export' && !parts[4]) {
-        if (record.status === 'running') return json(res, 409, { error: '실행이 끝난 뒤 내보낼 수 있습니다.' })
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="testorbit-${id}.html"` })
-        return res.end(await exportRun(record))
-      }
       if (parts[3] !== 'events') return json(res, 200, record)
 
       // SSE: 실행 중이면 진행 상황(run)과 화면(frame)을 계속 보내고, 끝난 기록은 한 번 보내고 닫는다
