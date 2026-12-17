@@ -5,7 +5,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stepTypes, type Step } from '../shared/steps.ts'
-import { runEgoScript, waitForExit } from './ego.ts'
+import { killOnAbort, killTree, runEgoScript, waitForExit } from './ego.ts'
 
 const schema = {
   type: 'object',
@@ -27,10 +27,12 @@ const schema = {
   required: ['steps'],
 }
 
-async function pageSnapshot(url: string): Promise<string> {
+async function pageSnapshot(url: string, signal?: AbortSignal): Promise<string> {
   const id = randomUUID().slice(0, 8)
   const out = join(tmpdir(), `testorbit-snapshot-${id}.txt`).replaceAll('\\', '/')
-  await waitForExit(runEgoScript(join(import.meta.dirname, 'snapshot.ts'), { url, out, name: `TestOrbit snapshot ${id}` }))
+  const child = runEgoScript(join(import.meta.dirname, 'snapshot.ts'), { url, out, name: `TestOrbit snapshot ${id}` })
+  killOnAbort(child, signal)
+  await waitForExit(child)
   try {
     return await readFile(out, 'utf8')
   } finally {
@@ -69,14 +71,15 @@ ${snapshot.slice(0, 15000)}`
  * claude -p 를 실행해 구조화된 결과(structured_output)를 받는다.
  * tools가 비면 도구 없이 돈다. restricted면 사용자·프로젝트 설정과 훅을 무시하고 파일 도구를 cwd 안으로 가둔다
  */
-export function askClaude(text: string, opts: { schema: object; tools: string[]; cwd: string; timeoutMs: number; restricted?: boolean }): Promise<unknown> {
+export function askClaude(text: string, opts: { schema: object; tools: string[]; cwd: string; timeoutMs: number; restricted?: boolean; signal?: AbortSignal }): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(opts.schema), '--tools', opts.tools.join(','), '--strict-mcp-config', '--no-session-persistence']
     if (opts.restricted) args.push('--restricted')
     const child = spawn('claude', args, { cwd: opts.cwd, windowsHide: true })
     let out = ''
     let err = ''
-    const timer = setTimeout(() => child.kill(), opts.timeoutMs)
+    const timer = setTimeout(() => killTree(child), opts.timeoutMs)
+    killOnAbort(child, opts.signal)
     child.stdout.on('data', (d) => (out += d))
     child.stderr.on('data', (d) => (err += d))
     child.on('error', (e) => reject(new Error(`claude 실행 실패: ${e.message}`)))
@@ -94,8 +97,9 @@ export function askClaude(text: string, opts: { schema: object; tools: string[];
   })
 }
 
-export async function generateSteps(url: string, goal: string): Promise<Step[]> {
-  const snapshot = await pageSnapshot(url).catch((e: Error) => `(스냅숏을 찍지 못했습니다: ${e.message.slice(0, 200)})`)
-  const out = (await askClaude(prompt(url, goal, snapshot), { schema, tools: [], cwd: tmpdir(), timeoutMs: 180000 })) as { steps: Omit<Step, 'id'>[] }
+export async function generateSteps(url: string, goal: string, signal?: AbortSignal): Promise<Step[]> {
+  const snapshot = await pageSnapshot(url, signal).catch((e: Error) => `(스냅숏을 찍지 못했습니다: ${e.message.slice(0, 200)})`)
+  signal?.throwIfAborted() // 스냅숏 단계에서 취소됐으면 claude를 시작하지 않는다
+  const out = (await askClaude(prompt(url, goal, snapshot), { schema, tools: [], cwd: tmpdir(), timeoutMs: 180000, signal })) as { steps: Omit<Step, 'id'>[] }
   return out.steps.map((s, i) => ({ id: `s${i + 1}`, type: s.type, title: s.title, target: s.target || undefined, value: s.value || undefined }))
 }

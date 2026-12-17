@@ -1,5 +1,5 @@
 // 테스트 만들기·편집. 프로젝트 안에서 열리며, 저장하면 그 프로젝트의 궤도에 행성이 생긴다.
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import type { ProjectView, TestCase } from '../../shared/project.ts'
 import { isHttpUrl, newStepId, stepError, type Step } from '../../shared/steps.ts'
@@ -35,6 +35,8 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
   const [steps, setSteps] = useState<Step[] | null>(test?.steps ?? null)
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  const abortRef = useRef<AbortController | null>(null)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ url?: string; prompt?: string }>({})
   const [notice, setNotice] = useState<string | null>(null)
@@ -49,6 +51,15 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
     return !message
   }
 
+  // 만드는 동안 1초마다 경과 시간을 올린다
+  useEffect(() => {
+    if (!loading) return
+    const t = setInterval(() => setElapsed((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [loading])
+  // 화면을 떠나면 서버 작업도 멈춘다
+  useEffect(() => () => abortRef.current?.abort(), [])
+
   async function handleGenerate(e: FormEvent) {
     e.preventDefault()
     const next = {
@@ -57,14 +68,18 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
     }
     setErrors(next)
     if (next.url || next.prompt) return
+    const ac = new AbortController()
+    abortRef.current = ac
+    setElapsed(0)
     setLoading(true)
     setSteps(null)
     setNotice(null)
     setStepErrors({})
     try {
-      setSteps((await api<{ steps: Step[] }>('/steps', { url, goal: prompt.trim() })).steps)
+      setSteps((await api<{ steps: Step[] }>('/steps', { url, goal: prompt.trim() }, undefined, ac.signal)).steps)
       setEditing(false)
     } catch (err) {
+      if ((err as Error).name === 'AbortError') return // 취소: 안내 없이 원래 상태로
       setNotice(`단계를 만들지 못했습니다. ${(err as Error).message}`)
     } finally {
       setLoading(false)
@@ -182,7 +197,7 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
                 {loading ? (
                   <>
                     <Spinner />
-                    단계를 만드는 중…
+                    단계를 만드는 중… {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}
                   </>
                 ) : steps ? (
                   '단계 다시 만들기'
@@ -190,6 +205,11 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
                   '테스트 단계 만들기'
                 )}
               </button>
+              {loading && (
+                <button type="button" className={btn.secondary} onClick={() => abortRef.current?.abort()}>
+                  취소
+                </button>
+              )}
               <button type="button" className={btn.secondary} disabled={loading || saving} onClick={handleWrite}>
                 직접 작성
               </button>

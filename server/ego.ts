@@ -1,5 +1,5 @@
 // ego-browser CLI 부르기
-import { spawn } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 /**
@@ -22,4 +22,19 @@ export function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {
     child.on('error', reject)
     child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(output.trim().slice(-500) || `ego-browser 종료 코드 ${code}`))))
   })
+}
+
+/** 프로세스를 끝낸다. Windows는 child.kill()이 자식 프로세스까지 끝내지 못해 taskkill로 트리째 끝낸다 */
+export function killTree(child: ChildProcess) {
+  child.kill()
+  if (process.platform === 'win32' && child.pid) execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {})
+}
+
+/** signal이 중단되면 child를 끝낸다. 이미 중단된 신호면 바로, child가 먼저 끝나면 리스너를 걷는다 */
+export function killOnAbort(child: ChildProcess, signal?: AbortSignal) {
+  if (!signal) return
+  if (signal.aborted) return killTree(child)
+  const onAbort = () => killTree(child)
+  signal.addEventListener('abort', onAbort, { once: true })
+  child.once('exit', () => signal.removeEventListener('abort', onAbort))
 }

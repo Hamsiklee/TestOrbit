@@ -149,7 +149,17 @@ createServer(async (req, res) => {
       const { url: target, goal } = (await readBody(req)) as { url?: string; goal?: string }
       if (!target || !isHttpUrl(target)) return json(res, 400, { error: 'http:// 또는 https:// 주소를 입력하세요.' })
       if (!goal?.trim()) return json(res, 400, { error: '테스트할 내용을 적어 주세요.' })
-      return json(res, 200, { steps: await generateSteps(target, goal.trim()) })
+      // 화면이 취소하거나 연결이 끊기면 만드는 작업(Ego·claude)도 멈춘다
+      const ac = new AbortController()
+      res.on('close', () => {
+        if (!res.writableEnded) ac.abort()
+      })
+      try {
+        return json(res, 200, { steps: await generateSteps(target, goal.trim(), ac.signal) })
+      } catch (e) {
+        if (ac.signal.aborted) return // 응답받을 곳이 없다
+        throw e
+      }
     }
 
     // 로컬 주소면 그 포트에서 실행 중인 서버의 프로젝트 폴더를 추정한다(화면이 소스 폴더 칸을 미리 채운다)
