@@ -1,7 +1,7 @@
 // 내보내기 기록: 다운로드\TestOrbit에 HTML을 저장하고 data/exports.json에 목록을 남긴다
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { RunRecord } from '../shared/run.ts'
 import { exportRun } from './report.ts'
@@ -26,12 +26,25 @@ export function addRecord(list: ExportRecord[], rec: ExportRecord, max = 30): Ex
 
 function read(): ExportRecord[] {
   try {
-    return JSON.parse(readFileSync(FILE, 'utf8')) as ExportRecord[]
+    const data: unknown = JSON.parse(readFileSync(FILE, 'utf8'))
+    return Array.isArray(data) ? (data as ExportRecord[]) : []
   } catch {
     return []
   }
 }
-const write = (list: ExportRecord[]) => writeFile(FILE, JSON.stringify(list, null, 2), 'utf8')
+async function write(list: ExportRecord[]) {
+  // 깨진 기록 파일은 덮어쓰기 전에 .bak으로 남긴다(없는 파일은 그냥 새로 만든다)
+  const old = await readFile(FILE, 'utf8').catch(() => null)
+  const valid = (() => {
+    try {
+      return Array.isArray(JSON.parse(old ?? '[]'))
+    } catch {
+      return false
+    }
+  })()
+  if (old !== null && !valid) await writeFile(`${FILE}.bak`, old, 'utf8')
+  await writeFile(FILE, JSON.stringify(list, null, 2), 'utf8')
+}
 
 const item = async (r: ExportRecord): Promise<ExportItem> => {
   const s = await stat(r.file).catch(() => null)
