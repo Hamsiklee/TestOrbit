@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { batchChanges, type ProjectView, type TestSummary } from '../../shared/project.ts'
+import { CopyButton } from '../components/CopyButton'
 import { ProjectSettingsForm } from '../components/ProjectSettingsForm'
 import { Crumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
 import { btn } from '../components/styles'
 import { Loading, Panel, StatusBadge } from '../components/ui'
 import { api, useServerStatus, type ApiError, type DangerItem } from '../lib/api'
+import { batchSummaryText } from '../lib/summary'
 import { testState, type TestState } from '../lib/testState'
 
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -130,6 +132,7 @@ export function Project() {
       {showSummary && (
         <BatchSummary
           batch={batch}
+          projectName={view.name}
           tests={view.tests}
           onDismiss={() => {
             localStorage.setItem(DISMISSED_KEY, batch.id)
@@ -233,7 +236,7 @@ function BatchProgress({ batch }: { batch: NonNullable<ProjectView['batch']> }) 
   )
 }
 
-function BatchSummary({ batch, tests, onDismiss }: { batch: NonNullable<ProjectView['batch']>; tests: TestSummary[]; onDismiss: () => void }) {
+function BatchSummary({ batch, projectName, tests, onDismiss }: { batch: NonNullable<ProjectView['batch']>; projectName: string; tests: TestSummary[]; onDismiss: () => void }) {
   const passed = batch.results.filter((r) => r.status === 'passed').length
   const failed = batch.results.filter((r) => r.status === 'failed')
   const ok = failed.length === 0 && batch.status === 'done'
@@ -269,6 +272,7 @@ function BatchSummary({ batch, tests, onDismiss }: { batch: NonNullable<ProjectV
           )}
         </span>
       )}
+      <CopyButton text={batchSummaryText(projectName, batch, Object.fromEntries(tests.map((t) => [t.id, t.title])))} />
       <button type="button" onClick={onDismiss} className="ml-auto text-meta text-mute underline-offset-4 hover:text-ink hover:underline">
         닫기
       </button>

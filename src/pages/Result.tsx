@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router'
 import type { ProjectView } from '../../shared/project.ts'
+import { CopyButton } from '../components/CopyButton'
 import { FailureAnalysis } from '../components/FailureAnalysis'
 import { RunCrumb } from '../components/RunCrumb'
 import { EXPORTED_EVENT } from '../components/Downloads'
@@ -11,6 +12,7 @@ import { FullscreenButton, Loading, Panel, StatusBadge } from '../components/ui'
 import { VirtualScreen } from '../components/VirtualScreen'
 import { api, runFileUrl } from '../lib/api'
 import { activeStepAt, formatClock, frameAt, keyAt, pointerAt } from '../lib/timeline'
+import { runSummaryText } from '../lib/summary'
 import { usePlayback } from '../lib/usePlayback'
 import { useRunTest } from '../lib/useRunTest'
 import type { ExportItem, RunDetail } from '../types'
@@ -96,6 +98,7 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
+          <CopyButton text={runSummaryText(run)} />
           <button type="button" className={btn.secondary} disabled={exporting} onClick={exportHtml}>
             {exporting ? '내보내는 중…' : 'HTML로 내보내기'}
           </button>
