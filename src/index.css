@@ -74,6 +74,18 @@ h3 {
   outline-offset: 2px;
 }
 
+/* 브라우저 자동 완성 값을 고르면 칸이 하얗게 칠해지는 것을 막는다(배경색은 바꿀 수 없어 안쪽 그림자로 덮는다) */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink);
+  caret-color: var(--color-orbit);
+  box-shadow: 0 0 0 1000px var(--color-deck) inset;
+}
+input:-webkit-autofill:focus {
+  box-shadow:
+    0 0 0 1000px var(--color-deck) inset,
+    0 0 0 3px rgb(105 214 223 / 0.15);
+}
+
 /* 별빛 배경: 반복되는 작은 점 두 겹. 한 겹만 아주 느리게 반짝인다. */
 .starfield,
 .starfield::after {

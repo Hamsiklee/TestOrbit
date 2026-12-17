@@ -79,7 +79,7 @@ export function AppLayout() {
           <svg viewBox="0 0 16 16" className="mt-[3px] size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
             <path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z" />
           </svg>
-          실행 기록(녹화와 스크린샷)은 이 PC의 data 폴더에만 저장됩니다.
+          실행 기록(녹화와 스크린샷)은 이 PC에만 저장됩니다.
         </p>
       </aside>
 

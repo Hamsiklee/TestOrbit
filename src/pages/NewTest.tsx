@@ -40,6 +40,9 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
   const [notice, setNotice] = useState<string | null>(null)
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({})
 
+  // 내용을 적거나 예시 문장을 넣으면 '비어 있음' 안내는 바로 사라진다
+  const promptError = prompt.trim() ? undefined : errors.prompt
+
   function checkUrl() {
     const message = isHttpUrl(url) ? undefined : 'http:// 또는 https://로 시작하는 주소를 입력하세요.'
     setErrors((e) => ({ ...e, url: message }))
@@ -149,12 +152,12 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="예: 상품 목록에서 상품을 열고 사이즈를 고른 뒤 장바구니에 담고, '장바구니에 담았습니다' 안내가 보이는지 확인해 줘."
-                aria-invalid={!!errors.prompt}
-                aria-describedby={errors.prompt ? 'prompt-error' : 'prompt-hint'}
+                aria-invalid={!!promptError}
+                aria-describedby={promptError ? 'prompt-error' : 'prompt-hint'}
                 className={`${field} resize-y py-3 leading-relaxed`}
               />
-              {errors.prompt ? (
-                <p id="prompt-error" className="mt-2 text-meta text-fail">{errors.prompt}</p>
+              {promptError ? (
+                <p id="prompt-error" className="mt-2 text-meta text-fail">{promptError}</p>
               ) : (
                 <p id="prompt-hint" className="mt-2 text-meta text-mute">
                   평소 말하듯 적으면 됩니다. 확인할 결과(무엇이 보여야 하는지)를 함께 적으면 단계가 더 정확해집니다.

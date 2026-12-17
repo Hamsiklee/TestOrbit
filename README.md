@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-- **웹 화면 + 이 PC에서 도는 로컬 서버**입니다. Electron 포장은 아직 하지 않았습니다(주소는 해시 `#/app/new` 방식이라 나중에 `file://`로 열어도 됩니다).
+- **웹 화면 + 이 PC에서 도는 로컬 서버**입니다. Windows 데스크톱 앱(Tauri)으로도 설치할 수 있습니다(아래 "데스크톱 앱").
 - 브라우저는 Ego 브라우저(ego lite, `ego-browser` CLI)의 기본 프로필을 씁니다. 로그인된 사이트도 그대로 쓰므로 실행 전에 단계를 꼭 검토하세요.
 - AI 단계 생성은 이 PC에 설치된 Claude Code CLI(`claude -p`)를 씁니다. API 키는 필요 없습니다.
 - 실행 기록은 `data/runs/<실행 id>/`에만 저장합니다(`run.json`, `frames/`, `screenshots/`). git에는 올라가지 않습니다.
@@ -42,6 +42,17 @@ npm.cmd run dev      # 화면 개발 서버 http://localhost:5180 (/api 는 4317
 | `npm.cmd run typecheck` | 타입 검사만 |
 | `npm.cmd run lint` | oxlint로 코드 검사 |
 | `npm.cmd test` | 테스트 (재생 타이밍, 단계 실행기, 위험 단어 검사) |
+
+## 데스크톱 앱 (Windows)
+
+Tauri 창이 같이 넣은 `node.exe`로 로컬 서버를 띄우고 그 주소를 엽니다. 서버 코드는 웹판과 같습니다.
+
+- 만들기: Rust(cargo)가 있어야 합니다. `pnpm app:build` → `src-tauri/target/release/bundle/nsis/TestOrbit_<버전>_x64-setup.exe`
+  - 빌드하는 PC의 `node.exe`를 `src-tauri/bin/`에 복사해 넣습니다(`pnpm app:node`, git 제외).
+- 설치하면 `%LOCALAPPDATA%\TestOrbit`에 깔리고, 기록은 `%APPDATA%\dev.testorbit.desktop`(`projects.json`, `runs/`, `repos/`)에 저장합니다. 저장소의 `data/`와는 따로입니다.
+- 서버 포트는 켤 때마다 빈 포트를 받습니다(개발용 4317과 겹치지 않음).
+- Ego 브라우저, Claude Code CLI, git은 앱에 들어 있지 않습니다. 위 "준비물"이 그대로 필요합니다.
+- 자동 업데이트와 코드 서명은 아직 없습니다. 설치할 때 Windows 경고가 뜰 수 있습니다.
 
 ## 테스트 단계
 
@@ -104,6 +115,7 @@ src/
   components/         사이드바 레이아웃, 가상 화면, 실행 화면 본체, 작은 공용 부품
   lib/                서버 호출, 재생 시각 계산(테스트 있음), 재생 시계
   mocks/data.ts       소개 페이지 데모용 모의 데이터
+src-tauri/            데스크톱 앱 껍데기 (node.exe로 서버를 띄우고 창에서 연다)
 data/                 프로젝트·테스트(projects.json), 전체 실행(batches.json), 실행 기록(runs/) — git 제외
 ```
 

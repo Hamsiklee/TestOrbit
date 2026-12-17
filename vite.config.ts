@@ -10,6 +10,6 @@ export default defineConfig({
     port: 5180,
     proxy: { '/api': 'http://127.0.0.1:4317' },
   },
-  // data/repos 에 받아 둔 다른 저장소의 테스트는 돌리지 않는다
-  test: { exclude: [...configDefaults.exclude, 'data/**'] },
+  // data/repos 에 받아 둔 다른 저장소의 테스트, 앱 빌드 폴더에 복사된 server/ 테스트는 돌리지 않는다
+  test: { exclude: [...configDefaults.exclude, 'data/**', 'src-tauri/**'] },
 })

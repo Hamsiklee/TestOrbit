@@ -145,6 +145,19 @@ function ResultBody({ run, onChange }: { run: RunDetail; onChange: (r: RunDetail
               <span className="shrink-0 text-right whitespace-nowrap text-caption text-ink-2 tabular-nums">
                 {formatClock(player.t)} / {formatClock(total)}
               </span>
+              <div role="group" aria-label="재생 속도" className="flex shrink-0 rounded-full border border-line p-0.5">
+                {[0.5, 1, 1.5, 2].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => player.setRate(r)}
+                    aria-pressed={player.rate === r}
+                    className={`h-7 rounded-full px-2 text-caption tabular-nums transition-colors ${player.rate === r ? 'bg-raised-2 text-orbit' : 'text-ink-2 hover:text-ink'}`}
+                  >
+                    {r}×
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </Panel>

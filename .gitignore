@@ -28,3 +28,8 @@ dist-ssr
 
 # 실행 기록(녹화·스크린샷)은 이 PC에만 둔다
 data/
+
+# 데스크톱 앱 빌드 결과물과 같이 넣는 node.exe
+src-tauri/target/
+src-tauri/gen/
+src-tauri/bin/

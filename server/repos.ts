@@ -5,8 +5,9 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { SourceRepo } from '../shared/project.ts'
+import { DATA_DIR } from './runs.ts'
 
-const REPOS_DIR = join(import.meta.dirname, '..', 'data', 'repos')
+const REPOS_DIR = join(DATA_DIR, 'repos')
 // 다른 자격 증명 도우미(창이 뜨는 것)는 끄고 gh만 쓴다. 비밀번호 묻는 창도 띄우지 않는다
 const auth = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']
 

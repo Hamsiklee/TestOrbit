@@ -4,9 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { reorderedTests, retargetTests, withSetup, type BatchRecord, type BatchResult, type Project, type ProjectView, type SourceRepo, type TestCase } from '../shared/project.ts'
 import type { Step } from '../shared/steps.ts'
-import { isBusy, listRuns, readRun, saveRun, startRun, stopRun, waitForRun } from './runs.ts'
+import { DATA_DIR, isBusy, listRuns, readRun, saveRun, startRun, stopRun, waitForRun } from './runs.ts'
 
-const DATA_DIR = join(import.meta.dirname, '..', 'data')
 const PROJECTS_FILE = join(DATA_DIR, 'projects.json')
 const BATCHES_FILE = join(DATA_DIR, 'batches.json')
 

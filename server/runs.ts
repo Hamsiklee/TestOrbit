@@ -6,7 +6,9 @@ import type { Frame, RunnerEvent, RunRecord } from '../shared/run.ts'
 import { describeStep, type Step } from '../shared/steps.ts'
 import { runEgoScript, waitForExit } from './ego.ts'
 
-export const RUNS_DIR = join(import.meta.dirname, '..', 'data', 'runs')
+// 데스크톱 앱은 TESTORBIT_DATA로 사용자 폴더(AppData)를 넘긴다. 없으면 저장소 안 data/
+export const DATA_DIR = process.env.TESTORBIT_DATA || join(import.meta.dirname, '..', 'data')
+export const RUNS_DIR = join(DATA_DIR, 'runs')
 
 export type Listener = (event: 'run' | 'frame', data: RunRecord | Frame) => void
 
