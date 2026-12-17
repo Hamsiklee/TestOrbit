@@ -1,22 +1,20 @@
 import { useState } from 'react'
 import type { Tools } from '../lib/api'
-
-// 도구마다 설치 안내 주소. Ego는 citrolabs/ego-lite 저장소가 공식 사이트로 가리키는 주소
-const items: { key: keyof Tools; name: string; need: string; href: string }[] = [
-  { key: 'ego', name: 'Ego 브라우저', need: '테스트 실행에 필요', href: 'https://lite.ego.app' },
-  { key: 'claude', name: 'Claude Code', need: 'AI 단계 만들기·실패 원인 찾기에 필요', href: 'https://claude.com/claude-code' },
-  { key: 'git', name: 'git', need: 'GitHub 소스 연결에 필요', href: 'https://git-scm.com/download/win' },
-]
+import { toolItems } from '../lib/tools'
 
 /** 설치되지 않은 도구가 하나라도 있으면 보이는 준비물 카드 */
 export function ToolsCard({ tools, onRecheck }: { tools: Tools; onRecheck: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
-  if (items.every((i) => tools[i.key])) return null
+  const [failed, setFailed] = useState(false)
+  if (toolItems.every((i) => tools[i.key])) return null
 
   const recheck = async () => {
     setBusy(true)
+    setFailed(false)
     try {
       await onRecheck()
+    } catch {
+      setFailed(true)
     } finally {
       setBusy(false)
     }
@@ -36,17 +34,22 @@ export function ToolsCard({ tools, onRecheck }: { tools: Tools; onRecheck: () =>
         </button>
       </div>
       <ul className="mt-2 flex flex-col gap-1">
-        {items
-          .filter((i) => !tools[i.key])
-          .map((i) => (
-            <li key={i.key} className="text-meta text-ink-2">
-              <span className="font-medium text-ink">{i.name}</span> 없음 · {i.need} ·{' '}
-              <a href={i.href} target="_blank" rel="noreferrer" className="text-orbit underline">
-                설치 안내
-              </a>
-            </li>
-          ))}
+        {toolItems.map((i) => (
+          <li key={i.key} className="text-meta text-ink-2">
+            <span className="font-medium text-ink">{i.name}</span> {tools[i.key] ? '있음' : '없음'}
+            {!tools[i.key] && (
+              <>
+                {' '}
+                · {i.need} ·{' '}
+                <a href={i.href} target="_blank" rel="noreferrer" className="text-orbit underline">
+                  설치 안내
+                </a>
+              </>
+            )}
+          </li>
+        ))}
       </ul>
+      {failed && <p className="mt-2 text-meta text-fail">다시 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>}
     </section>
   )
 }

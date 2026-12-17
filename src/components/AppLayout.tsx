@@ -36,6 +36,7 @@ export function AppLayout() {
   useEffect(() => {
     api<Exclude<ServerStatus, 'offline' | null>>('/status').then(setStatus, () => setStatus('offline'))
   }, [])
+  // 실패하면 ToolsCard가 안내 문구를 보인다
   const recheck = () => api<Exclude<ServerStatus, 'offline' | null>>('/status/recheck', {}).then(setStatus)
 
   return (

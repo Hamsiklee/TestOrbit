@@ -1,13 +1,24 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Panel } from '../components/ui'
-import { api, useServerStatus } from '../lib/api'
+import { toolItems } from '../lib/tools'
+import { api, useServerStatus, type Tools } from '../lib/api'
 
 export function Settings() {
   const status = useServerStatus()
   const ok = status !== null && status !== 'offline'
-  const tool = (v: string | null | undefined) =>
-    status === 'offline' ? '로컬 서버에 연결하지 못했습니다.' : status === null ? '확인하는 중…' : (v ?? '설치되어 있지 않습니다.')
-  const dot = (v: string | null | undefined) => (status === null ? 'bg-mute/60' : status === 'offline' ? 'bg-fail' : v ? 'bg-pass' : 'bg-sun')
+  const [openError, setOpenError] = useState('')
+  const openDir = () => {
+    setOpenError('')
+    api('/open-data-dir', {}).catch((e: Error) => setOpenError(`폴더를 열지 못했습니다.${e.message ? ` ${e.message}` : ''}`))
+  }
+  const toolStatus = (key: keyof Tools) => {
+    const v = ok ? status.tools[key] : null
+    const text = status === 'offline' ? '로컬 서버에 연결하지 못했습니다.' : status === null ? '확인하는 중…' : (v ?? '설치되어 있지 않습니다.')
+    const dot = status === null ? 'bg-mute/60' : status === 'offline' ? 'bg-fail' : v ? 'bg-pass' : 'bg-sun'
+    return <ToolStatus dot={dot} text={text} />
+  }
+  const git = toolItems.find((i) => i.key === 'git')!
 
   return (
     <Panel className="max-w-3xl divide-y divide-line">
@@ -15,7 +26,7 @@ export function Settings() {
         title="브라우저"
         description="테스트는 Ego 브라우저의 기본 프로필에서 실행됩니다. 로그인된 사이트도 그대로 쓰므로, 실행 전에 단계를 꼭 검토하세요."
       >
-        <ToolStatus dot={dot(ok ? status.tools.ego : null)} text={tool(ok ? status.tools.ego : null)} />
+        {toolStatus('ego')}
       </Row>
       <Row
         title="AI 단계 생성"
@@ -25,13 +36,10 @@ export function Settings() {
           </>
         }
       >
-        <ToolStatus dot={dot(ok ? status.tools.claude : null)} text={tool(ok ? status.tools.claude : null)} />
+        {toolStatus('claude')}
       </Row>
-      <Row
-        title="git"
-        description="GitHub 소스 연결에 필요합니다."
-      >
-        <ToolStatus dot={dot(ok ? status.tools.git : null)} text={tool(ok ? status.tools.git : null)} />
+      <Row title={git.name} description={`${git.need}합니다.`}>
+        {toolStatus('git')}
       </Row>
       <Row
         title="저장 위치"
@@ -42,13 +50,14 @@ export function Settings() {
             <code className="font-mono text-meta break-all text-ink">{status.dataDir}</code>
             <button
               type="button"
-              onClick={() => void api('/open-data-dir', {})}
+              onClick={openDir}
               className="h-8 rounded-lg border border-line bg-panel px-3 text-caption font-medium text-ink hover:bg-raised"
             >
               폴더 열기
             </button>
           </div>
         )}
+        {openError && <p className="mt-2 text-meta text-fail">{openError}</p>}
       </Row>
     </Panel>
   )
