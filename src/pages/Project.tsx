@@ -9,6 +9,7 @@ import { btn } from '../components/styles'
 import { Loading, Panel, StatusBadge } from '../components/ui'
 import { api, useServerStatus, type ApiError, type DangerItem } from '../lib/api'
 import { batchSummaryText } from '../lib/summary'
+import { BATCH_STARTED_EVENT } from '../lib/useBatchNotify'
 import { testState, type TestState } from '../lib/testState'
 
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -56,6 +57,7 @@ export function Project() {
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission()
     try {
       await api(`/projects/${pid}/run-all`, { confirmDanger: confirmed })
+      window.dispatchEvent(new Event(BATCH_STARTED_EVENT))
       setDanger(null)
       setView(await api<ProjectView>(`/projects/${pid}`))
     } catch (e) {

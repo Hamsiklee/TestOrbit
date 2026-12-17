@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectView } from '../../shared/project.ts'
-import { batchNotice } from './batchNotice'
+import type { ServerStatus } from './api'
+import { batchNotice, endedBatch } from './batchNotice'
 
 const view = (status: 'running' | 'done' | 'stopped') =>
   ({
@@ -18,4 +19,17 @@ describe('batchNotice', () => {
   it('다른 전체 실행이면 알리지 않는다', () => {
     expect(batchNotice(view('done'), 'b2')).toBeNull()
   })
+})
+
+describe('endedBatch', () => {
+  const A = { id: 'A', projectId: 'p' }
+  const st = (batch: typeof A | null) => ({ ego: null, busy: false, tools: {}, dataDir: '', batch }) as unknown as ServerStatus
+  it('실행 중 -> 없음: 끝난 실행', () => expect(endedBatch(A, st(null))).toEqual(A))
+  it('실행 중 -> 서버 끊김: 끝난 것이 아니다', () => {
+    expect(endedBatch(A, 'offline')).toBeNull()
+    expect(endedBatch(A, null)).toBeNull()
+  })
+  it('없음 -> 실행 중: 없다', () => expect(endedBatch(null, st(A))).toBeNull())
+  it('같은 실행이 계속 돌면 없다', () => expect(endedBatch(A, st(A))).toBeNull())
+  it('A -> B: A가 끝났다', () => expect(endedBatch(A, st({ id: 'B', projectId: 'p' }))).toEqual(A))
 })
