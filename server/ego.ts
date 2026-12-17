@@ -1,16 +1,6 @@
 // ego-browser CLI 부르기
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-
-/** 설치되어 있으면 버전 문자열("ego-browser 0.6.4.33"), 없으면 null */
-export function egoVersion(): Promise<string | null> {
-  return new Promise((resolve) => {
-    // 버전은 stderr로 나온다
-    execFile('ego-browser', ['--version'], { timeout: 15000, windowsHide: true }, (err, stdout, stderr) => {
-      resolve(err ? null : `${stdout}${stderr}`.split('\n')[0].trim() || null)
-    })
-  })
-}
 
 /**
  * Ego 안에서 TS 스크립트 하나를 실행한다. 스크립트는 globalThis.TESTORBIT 으로 설정을 받는다.

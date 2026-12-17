@@ -7,20 +7,25 @@ import { branchOk, parseRepo, withSetup, type SourceRepo } from '../shared/proje
 import type { RunnerEvent } from '../shared/run.ts'
 import { findDangerWords, isHttpUrl, stepError, type Step } from '../shared/steps.ts'
 import { analyzeRun } from './analyze.ts'
-import { egoVersion } from './ego.ts'
 import { generateSteps } from './generate.ts'
 import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, reorderTests, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
 import { repoError, syncRepo } from './repos.ts'
 import { exportRun } from './report.ts'
 import { findSourceDir } from './sourceDir.ts'
-import { applyEvent, currentRun, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
+import { applyEvent, currentRun, DATA_DIR, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
+import { checkTools, refreshPath } from './tools.ts'
 
 const PORT = Number(process.env.PORT) || 4317
 const DIST = join(import.meta.dirname, '..', 'dist')
 
-const ego = await egoVersion()
+let tools = await checkTools()
 await loadProjects()
-console.log(ego ? `Ego 브라우저 확인: ${ego}` : 'Ego 브라우저(ego-browser)를 찾지 못했습니다. 설치 전에는 테스트를 실행할 수 없습니다.')
+console.log(tools.ego ? `Ego 브라우저 확인: ${tools.ego}` : 'Ego 브라우저(ego-browser)를 찾지 못했습니다. 설치 전에는 테스트를 실행할 수 없습니다.')
+
+const statusInfo = () => {
+  const batch = currentBatch()
+  return { ego: tools.ego, busy: isBusy() || !!batch, tools, dataDir: DATA_DIR, batch: batch ? { id: batch.id, projectId: batch.projectId } : null }
+}
 
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -132,7 +137,12 @@ createServer(async (req, res) => {
     }
 
     const route = `${req.method} /${parts.slice(1, 2).join('/')}`
-    if (route === 'GET /status') return json(res, 200, { ego, busy: isBusy() || !!currentBatch() })
+    if (route === 'GET /status') return json(res, 200, statusInfo())
+    if (route === 'POST /status' && parts[2] === 'recheck') {
+      await refreshPath()
+      tools = await checkTools()
+      return json(res, 200, statusInfo())
+    }
 
     if (route === 'POST /steps') {
       const { url: target, goal } = (await readBody(req)) as { url?: string; goal?: string }
@@ -196,7 +206,7 @@ createServer(async (req, res) => {
       }
 
       if (sub === 'run-all' && req.method === 'POST') {
-        if (!ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
+        if (!tools.ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
         if (isBusy() || currentBatch()) return json(res, 409, { error: busyError })
         if (project.tests.length === 0) return json(res, 400, { error: '실행할 테스트가 없습니다.' })
         const { confirmDanger } = (await readBody(req)) as { confirmDanger?: boolean }
@@ -220,7 +230,7 @@ createServer(async (req, res) => {
         const test = getTest(project, parts[4])
         if (!test) return json(res, 404, { error: '테스트가 없습니다.' })
         if (parts[5] === 'run' && req.method === 'POST') {
-          if (!ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
+          if (!tools.ego) return json(res, 409, { error: 'Ego 브라우저가 설치되어 있지 않습니다.' })
           if (isBusy() || currentBatch()) return json(res, 409, { error: busyError })
           const { confirmDanger } = (await readBody(req)) as { confirmDanger?: boolean }
           const words = findDangerWords(withSetup(project.setupSteps, test.steps))
