@@ -68,6 +68,7 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
     }
     setErrors(next)
     if (next.url || next.prompt) return
+    const previous = steps
     const ac = new AbortController()
     abortRef.current = ac
     setElapsed(0)
@@ -79,7 +80,10 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
       setSteps((await api<{ steps: Step[] }>('/steps', { url, goal: prompt.trim() }, undefined, ac.signal)).steps)
       setEditing(false)
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return // 취소: 안내 없이 원래 상태로
+      if ((err as Error).name === 'AbortError') {
+        setSteps(previous) // 취소: 안내 없이 원래 상태로
+        return
+      }
       setNotice(`단계를 만들지 못했습니다. ${(err as Error).message}`)
     } finally {
       setLoading(false)

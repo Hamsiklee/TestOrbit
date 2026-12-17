@@ -26,8 +26,10 @@ export function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {
 
 /** 프로세스를 끝낸다. Windows는 child.kill()이 자식 프로세스까지 끝내지 못해 taskkill로 트리째 끝낸다 */
 export function killTree(child: ChildProcess) {
-  child.kill()
-  if (process.platform === 'win32' && child.pid) execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {})
+  if (process.platform === 'win32' && child.pid) {
+    // child.kill()을 먼저 하면 부모가 사라져 /T가 자식을 못 찾는다. taskkill이 실패할 때만 kill()
+    execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, (err) => err && child.kill())
+  } else child.kill()
 }
 
 /** signal이 중단되면 child를 끝낸다. 이미 중단된 신호면 바로, child가 먼저 끝나면 리스너를 걷는다 */
