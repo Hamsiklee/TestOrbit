@@ -8,6 +8,7 @@ import type { RunnerEvent } from '../shared/run.ts'
 import { findDangerWords, isHttpUrl, stepError, type Step } from '../shared/steps.ts'
 import { analyzeRun } from './analyze.ts'
 import { generateSteps } from './generate.ts'
+import { exampleProject } from './example.ts'
 import { createProject, createTest, currentBatch, deleteProject, deleteTest, getProject, getTest, listProjectViews, loadProjects, projectView, reorderTests, runTest, startBatch, stopBatch, updateProject, updateTest } from './projects.ts'
 import { repoError, syncRepo } from './repos.ts'
 import { findExport, listExports, removeExport, saveExport } from './exports.ts'
@@ -177,6 +178,13 @@ createServer(async (req, res) => {
       const dirError = sourceDir && (await sourceDirError(sourceDir))
       if (dirError) return json(res, 400, { error: dirError })
       return json(res, 201, await createProject({ name: body.name.trim(), url: body.url, sourceDir, sourceRepo: repo?.repo ?? undefined }))
+    }
+
+    if (route === 'POST /projects' && parts.length === 3 && parts[2] === 'example') {
+      const ex = exampleProject()
+      const p = await createProject({ name: ex.name, url: ex.url })
+      for (const t of ex.tests) await createTest(p, t)
+      return json(res, 201, p)
     }
 
     if (parts[1] === 'projects' && parts[2]) {

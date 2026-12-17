@@ -31,6 +31,17 @@ export function Projects() {
     )
   }, [])
 
+  async function handleExample() {
+    setSaving(true)
+    try {
+      const p = await api<{ id: string }>('/projects/example', {})
+      navigate(`/app/projects/${p.id}`)
+    } catch (e) {
+      setError((e as Error).message)
+      setSaving(false)
+    }
+  }
+
   async function handleCreate(e: FormEvent) {
     e.preventDefault()
     setSaving(true)
@@ -95,7 +106,12 @@ export function Projects() {
       )}
 
       {projects.length === 0 ? (
-        <p className="py-10 text-center text-body text-mute">아직 프로젝트가 없습니다. 위에서 첫 프로젝트를 만들어 보세요.</p>
+        <div className="flex flex-col items-center gap-4 py-10">
+          <p className="text-center text-body text-mute">아직 프로젝트가 없습니다. 위에서 첫 프로젝트를 만들어 보세요.</p>
+          <button type="button" className={btn.secondary} disabled={saving} onClick={handleExample}>
+            예시 프로젝트 만들기
+          </button>
+        </div>
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {projects.map((p) => {
