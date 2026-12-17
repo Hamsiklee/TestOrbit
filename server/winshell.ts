@@ -16,11 +16,15 @@ const explorer = (args: string[]) =>
 export const openPath = (p: string) => explorer([`"${p}"`])
 export const revealPath = (p: string) => explorer([`/select,"${p}"`])
 
-let downloads: Promise<string> | undefined
+// PowerShell은 콘솔 코드 페이지(CP949)로 출력하므로 UTF-8로 맞춰야 한글 경로가 깨지지 않는다
+let downloads: string | undefined
 export const downloadsDir = () =>
-  (downloads ??= new Promise<string>((resolve) => {
-    const fallback = join(homedir(), 'Downloads')
-    execFile('powershell', ['-NoProfile', '-Command', "(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path"], { timeout: 15000, windowsHide: true }, (err, stdout) => {
-      resolve(err ? fallback : stdout.trim() || fallback)
-    })
-  }))
+  downloads
+    ? Promise.resolve(downloads)
+    : new Promise<string>((resolve) => {
+        execFile('powershell', ['-NoProfile', '-Command', "[Console]::OutputEncoding=[Text.Encoding]::UTF8;(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path"], { timeout: 15000, windowsHide: true }, (err, stdout) => {
+          const found = err ? '' : stdout.trim()
+          if (found) downloads = found // 성공한 값만 캐시한다
+          resolve(found || join(homedir(), 'Downloads'))
+        })
+      })

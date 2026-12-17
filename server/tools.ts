@@ -37,7 +37,7 @@ export async function checkTools(): Promise<Tools> {
 
 const readPath = (scope: 'Machine' | 'User') =>
   new Promise<string>((resolve) => {
-    execFile('powershell', ['-NoProfile', '-Command', `[Environment]::GetEnvironmentVariable('Path','${scope}')`], { timeout: 15000, windowsHide: true }, (err, stdout) => {
+    execFile('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Environment]::GetEnvironmentVariable('Path','${scope}')`], { timeout: 15000, windowsHide: true }, (err, stdout) => {
       resolve(err ? '' : stdout.trim())
     })
   })
@@ -45,5 +45,5 @@ const readPath = (scope: 'Machine' | 'User') =>
 /** 새로 설치한 도구를 찾도록 레지스트리의 PATH를 다시 읽어 이 프로세스에 반영한다 */
 export async function refreshPath(): Promise<void> {
   const [machine, user] = await Promise.all([readPath('Machine'), readPath('User')])
-  if (machine || user) process.env.PATH = mergePath(machine, user)
+  if (machine || user) process.env.PATH = mergePath(`${machine};${user}`, process.env.PATH ?? '')
 }

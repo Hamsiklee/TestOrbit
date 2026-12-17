@@ -30,14 +30,19 @@ export function Downloads() {
     return () => window.removeEventListener(EXPORTED_EVENT, onExported)
   }, [load])
 
+  const close = useCallback(() => {
+    setOpen(false)
+    setFresh(undefined)
+  }, [])
+
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
+      if (!root.current?.contains(e.target as Node)) close()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      setOpen(false)
+      close()
       toggle.current?.focus()
     }
     document.addEventListener('mousedown', onDown)
@@ -46,7 +51,7 @@ export function Downloads() {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, close])
 
   const act = (id: string, what: 'open' | 'reveal') => {
     setError('')
@@ -75,7 +80,8 @@ export function Downloads() {
             setError('')
             load()
           }
-          setOpen(!open)
+          if (open) close()
+          else setOpen(true)
         }}
         className="flex size-8 items-center justify-center rounded-full border border-line bg-panel text-ink-2 transition-colors hover:bg-raised-2 hover:text-ink"
       >
@@ -108,7 +114,7 @@ export function Downloads() {
                     </button>
                   </div>
                   <p className="mt-1 text-meta text-mute tabular-nums">
-                    {new Date(i.createdAt).toLocaleString('ko-KR')} · {Math.max(1, Math.round(i.size / 1024))} KB{i.missing && ' · 삭제됨'}
+                    {new Date(i.createdAt).toLocaleString('ko-KR')} · {i.missing ? '삭제됨' : `${Math.max(1, Math.round(i.size / 1024))} KB`}
                   </p>
                   <div className="mt-2 flex gap-2">
                     <button type="button" className={small} disabled={i.missing} onClick={() => act(i.id, 'open')}>

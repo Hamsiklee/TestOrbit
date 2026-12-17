@@ -5,6 +5,9 @@ describe('mergePath', () => {
   it('removes duplicates, expands %VAR% and drops empty entries', () => {
     expect(mergePath('C:\\A;C:\\B', 'C:\\B;%USERPROFILE%\\x;')).toBe('C:\\A;C:\\B;' + process.env.USERPROFILE + '\\x')
   })
+  it('dedupes case-insensitively, keeping the first spelling and order', () => {
+    expect(mergePath('C:\\A;C:\\B', 'c:\\a;C:\\C')).toBe('C:\\A;C:\\B;C:\\C')
+  })
 })
 
 describe('firstLine', () => {
