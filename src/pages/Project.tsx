@@ -52,6 +52,8 @@ export function Project() {
   async function runAll(confirmed = false) {
     setStarting(true)
     setNotice(null)
+    // 끝났을 때 알림을 띄울 수 있게 미리 허락을 받는다(앱에서는 바로 허용된다)
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission()
     try {
       await api(`/projects/${pid}/run-all`, { confirmDanger: confirmed })
       setDanger(null)

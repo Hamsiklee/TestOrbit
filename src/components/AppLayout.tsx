@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router'
 import { api, type ServerStatus } from '../lib/api'
+import { useBatchNotify } from '../lib/useBatchNotify'
 import { Downloads } from './Downloads'
 import { ToolsCard } from './ToolsCard'
 import { Logo } from './ui'
@@ -33,9 +34,11 @@ export function AppLayout() {
   const matches = useMatches()
   const title = (matches.at(-1)?.handle as { title?: string } | undefined)?.title ?? ''
   const [status, setStatus] = useState<ServerStatus>(null)
+  const refresh = useCallback(() => api<Exclude<ServerStatus, 'offline' | null>>('/status').then(setStatus, () => setStatus('offline')), [])
   useEffect(() => {
-    api<Exclude<ServerStatus, 'offline' | null>>('/status').then(setStatus, () => setStatus('offline'))
-  }, [])
+    refresh()
+  }, [refresh])
+  useBatchNotify(status, refresh)
   // 실패하면 ToolsCard가 안내 문구를 보인다
   const recheck = () => api<Exclude<ServerStatus, 'offline' | null>>('/status/recheck', {}).then(setStatus)
 
