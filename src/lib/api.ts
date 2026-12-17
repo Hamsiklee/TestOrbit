@@ -32,7 +32,15 @@ export async function api<T>(path: string, body?: unknown, method = body === und
 export const runFileUrl = (runId: string, kind: 'frames' | 'screenshots', file: string) => `/api/runs/${runId}/${kind}/${file}`
 
 /** 서버 상태. offline은 서버에 연결하지 못한 경우 */
-export type ServerStatus = { ego: string | null; busy: boolean } | 'offline' | null
+export interface Tools {
+  ego: string | null
+  claude: string | null
+  git: string | null
+}
+export type ServerStatus =
+  | { ego: string | null; busy: boolean; tools: Tools; dataDir: string; batch: { id: string; projectId: string } | null }
+  | 'offline'
+  | null
 
 /** AppLayout이 가져온 서버 상태 (Ego 설치 여부 등) */
 export const useServerStatus = () => useOutletContext<ServerStatus>()

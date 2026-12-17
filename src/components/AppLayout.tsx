@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router'
 import { api, type ServerStatus } from '../lib/api'
 import { Downloads } from './Downloads'
+import { ToolsCard } from './ToolsCard'
 import { Logo } from './ui'
 
 const icons = {
@@ -35,6 +36,7 @@ export function AppLayout() {
   useEffect(() => {
     api<Exclude<ServerStatus, 'offline' | null>>('/status').then(setStatus, () => setStatus('offline'))
   }, [])
+  const recheck = () => api<Exclude<ServerStatus, 'offline' | null>>('/status/recheck', {}).then(setStatus)
 
   return (
     <div className="relative flex h-screen min-w-[1000px] overflow-hidden">
@@ -97,11 +99,7 @@ export function AppLayout() {
             로컬 서버에 연결하지 못했습니다. 터미널에서 <code className="font-mono text-meta">npm run server</code>를 실행한 뒤 이 화면을 새로 고치세요.
           </p>
         )}
-        {status && status !== 'offline' && !status.ego && (
-          <p role="alert" className="border-b border-sun/40 bg-sun/10 px-8 py-3 text-body text-ink">
-            Ego 브라우저가 설치되어 있지 않아 테스트를 실행할 수 없습니다. Ego 브라우저(ego lite)를 설치하고 <code className="font-mono text-meta">ego-browser --version</code>이 동작하는지 확인한 뒤 서버를 다시 시작하세요.
-          </p>
-        )}
+        {status && status !== 'offline' && <ToolsCard tools={status.tools} onRecheck={recheck} />}
         <main className="min-h-0 flex-1 overflow-y-auto px-8 py-7">
           <Outlet context={status} />
         </main>
