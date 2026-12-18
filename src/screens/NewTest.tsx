@@ -9,6 +9,7 @@ import { StepPreview } from '../components/StepPreview'
 import { btn, field } from '../components/styles'
 import { Loading, Spinner, Panel, StepNode } from '../components/ui'
 import { api } from '../lib/api'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { examplePrompt } from '../mocks/data'
 
 
@@ -42,16 +43,10 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
   const [notice, setNotice] = useState<string | null>(null)
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({})
 
-  // 나갈 때 경고: 처음 불러온 값과 달라졌을 때만. 저장 성공 직후 이동은 막지 않는다
+  // 나갈 때 경고: 처음 불러온 값과 달라졌을 때만. 저장하는 동안(saving)은 꺼지므로 저장 성공 직후 이동은 막지 않는다
   const [initial] = useState(() => JSON.stringify([name, url, '', steps]))
-  const justSaved = useRef(false)
   const dirty = !saving && JSON.stringify([name, url, prompt, steps]) !== initial
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  useLeaveGuard(dirty, '저장하지 않은 내용이 있습니다. 나갈까요?')
 
   // 내용을 적거나 예시 문장을 넣으면 '비어 있음' 안내는 바로 사라진다
   const promptError = prompt.trim() ? undefined : errors.prompt
@@ -127,7 +122,6 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
     const title = name.trim() || prompt.trim().slice(0, 40) || steps[0].title
     try {
       const saved = await api<TestCase>(test ? `/projects/${project.id}/tests/${test.id}` : `/projects/${project.id}/tests`, { title, url, steps })
-      justSaved.current = true
       router.push(`/app/projects/${project.id}/tests/${saved.id}`)
     } catch (err) {
       setNotice((err as Error).message)
