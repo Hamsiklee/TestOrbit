@@ -321,7 +321,8 @@ createServer(async (req, res) => {
       if (parts[3] !== 'events') return json(res, 200, record)
 
       // SSE: 실행 중이면 진행 상황(run)과 화면(frame)을 계속 보내고, 끝난 기록은 한 번 보내고 닫는다
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
+      // no-transform: 화면(Next)이 이 응답을 넘겨줄 때 gzip으로 묶으면 실행이 끝날 때까지 한꺼번에 오므로 압축하지 말라고 알린다
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive' })
       const listener: Listener = (event, data) => {
         res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
         if (event === 'run' && 'status' in data && data.status !== 'running') res.end()
