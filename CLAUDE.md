@@ -2,32 +2,33 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-TestOrbit: you describe a web flow in Korean, Claude Code (`claude -p`) turns it into test steps, and the **Ego browser** (`ego-browser` CLI) runs them. A React UI talks to a local Node server on the same PC. The app also ships as a Windows desktop app (Tauri). All user-facing text is Korean. The target platform is Windows only: the server calls PowerShell, `explorer.exe` and `taskkill`.
+TestOrbit: you describe a web flow in Korean, Claude Code (`claude -p`) turns it into test steps, and the **Ego browser** (`ego-browser` CLI) runs them. A Next.js (App Router) UI talks to a local Node server on the same PC. The Windows desktop app (Tauri) is cancelled: it no longer builds since the Next migration, and `src-tauri/` is deleted in stage 5 of the web + PocketBase migration (`docs/superpowers/specs/2026-12-17-web-pocketbase-design.md`). All user-facing text is Korean. The target platform is Windows only: the server calls PowerShell, `explorer.exe` and `taskkill`.
 
 ## Commands
 
-The package manager is pnpm (`packageManager` in `package.json`). `pnpm-lock.yaml` is the lockfile; commit it with dependency changes. Don't use npm or add `package-lock.json`. In Windows PowerShell, use `pnpm.cmd` if script execution is blocked.
+The package manager is pnpm (`packageManager` in `package.json`). `pnpm-lock.yaml` is the lockfile; commit it with dependency changes. Don't use npm or add `package-lock.json`. In Windows PowerShell, use `pnpm.cmd` if script execution is blocked. `pnpm-workspace.yaml` lists packages exempted from pnpm's minimum-release-age check; pnpm added `next@16.5.3` and its `@next/*` packages there because they were a day old when installed.
 
 | Task | Command |
 | --- | --- |
 | Install dependencies | `pnpm install` |
-| Build the UI, then serve UI + API on :4317 | `pnpm start` |
+| Typecheck, then build the UI with Next (`.next/`) | `pnpm build` |
+| Serve the built UI on :5180 (needs `pnpm build` first, and `pnpm server` for the API) | `pnpm start` |
 | Server only (Node runs the `.ts` files directly, no build step) | `pnpm server` (`PORT=4319 node server/index.ts` for another port) |
-| UI dev server :5180 (proxies `/api` to :4317) | `pnpm dev` |
+| UI dev server :5180 (Next rewrites `/api` to :4317; set `API_ORIGIN=http://127.0.0.1:4319` for another server port, also at build time for `pnpm start`) | `pnpm dev` |
 | Typecheck (UI and server projects) | `pnpm typecheck` |
 | Lint (oxlint, should print no warnings) | `pnpm lint` |
 | All tests | `pnpm test` |
 | One test file / one test | `pnpm vitest run server/exports.test.ts` / `pnpm vitest run -t "exportFileName"` |
-| Build the desktop installer (needs Rust) | `pnpm app:build` → `src-tauri/target/release/bundle/nsis/TestOrbit_<ver>_x64-setup.exe` |
+| Build the desktop installer (broken since the Next migration) | `pnpm app:build` → `src-tauri/target/release/bundle/nsis/TestOrbit_<ver>_x64-setup.exe` |
 | Rust lint | `cd src-tauri && cargo clippy --release` |
 
-- Vitest skips `data/**` (cloned repos) and `src-tauri/**` (the build copies `server/` into `target/`).
+- Vitest (`vitest.config.ts`) skips `data/**` (cloned repos), `src-tauri/**` (the build copies `server/` into `target/`) and `.next/**`.
 - oxlint skips `site/assets/**`.
 - Node 23.6+ is required (TypeScript type stripping). Imports use explicit `.ts` extensions.
 
 ## Architecture
 
-**Three code roots share types through `shared/`.** `src/` is the React 19 UI: react-router `createHashRouter` (routes under `#/app/...`), Tailwind v4 tokens declared in `src/index.css` `@theme`. `server/` is a plain `node:http` server; all routing is in `server/index.ts`. `shared/` holds the Project/Test/Run/Step shapes, step validation (`stepError`) and the danger-word check, and both sides import it. `server/tsconfig.json` and `tsconfig.app.json` both include `shared`.
+**Three code roots share types through `shared/`.** `src/` is the React 19 UI on Next.js 16.5.3 App Router: routes are `src/app/**/page.tsx` (paths `/app/...`), each a thin `'use client'` wrapper around a screen in `src/screens/`. The root layout wraps everything in `ClientOnly`, so screens render only in the browser (they use `localStorage`, `document` directly). Never create `src/pages/`: Next reads it as the Pages Router. Old `#/app/...` links are redirected by the landing screen (`src/lib/hashRoute.ts`). Next has no route blocker, so the unsaved-changes prompt is `src/lib/useLeaveGuard.ts`. Tailwind v4 (via `@tailwindcss/postcss`) tokens are declared in `src/index.css` `@theme`. `next.config.ts` points Next at `tsconfig.app.json` (the root `tsconfig.json` only holds references). `server/` is a plain `node:http` server; all routing is in `server/index.ts`. `shared/` holds the Project/Test/Run/Step shapes, step validation (`stepError`) and the danger-word check, and both sides import it. `server/tsconfig.json` and `tsconfig.app.json` both include `shared`.
 
 **Server security model (`server/index.ts`):**
 - `trusted(req)` rejects every request whose Host is not localhost (DNS-rebinding guard).
@@ -49,7 +50,7 @@ The package manager is pnpm (`packageManager` in `package.json`). `pnpm-lock.yam
 
 **Data location:** `DATA_DIR` (exported from `server/runs.ts`) is `TESTORBIT_DATA` if set, otherwise the repo's `data/` (gitignored). The desktop app sets `TESTORBIT_DATA` to `%APPDATA%\dev.testorbit.desktop`. **Exported HTML reports** go to the real Windows Downloads folder (`shell:Downloads`) under `TestOrbit\`.
 
-**Desktop app (`src-tauri/`):**
+**Desktop app (`src-tauri/`, cancelled, no longer builds):**
 - `src/main.rs` picks a free port and spawns the bundled `node.exe server/index.ts`. Bundled resources are `node.exe`, `server/`, `shared/`, `dist/` and `package.json`.
 - It then navigates the window to `http://localhost:<port>/#/app`. There is no Tauri IPC except notifications: `tauri-plugin-notification` bridges the standard `window.Notification`, and `capabilities/default.json` allows remote `http://localhost:*` for that permission only.
 - `pnpm app:node` copies the build machine's `node.exe` into `src-tauri/bin/` (gitignored).

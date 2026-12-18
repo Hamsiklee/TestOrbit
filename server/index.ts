@@ -18,7 +18,6 @@ import { checkTools, refreshPath } from './tools.ts'
 import { openPath, revealPath } from './winshell.ts'
 
 const PORT = Number(process.env.PORT) || 4317
-const DIST = join(import.meta.dirname, '..', 'dist')
 
 let tools = await checkTools()
 await loadProjects()
@@ -29,15 +28,10 @@ const statusInfo = () => {
   return { ego: tools.ego, busy: isBusy() || !!batch, tools, dataDir: DATA_DIR, batch: batch ? { id: batch.id, projectId: batch.projectId } : null }
 }
 
+// 실행 기록 파일(녹화 사진, 스크린샷, 실패 스냅숏)의 종류
 const types: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
   '.txt': 'text/plain; charset=utf-8',
 }
 
@@ -132,10 +126,8 @@ createServer(async (req, res) => {
     }
 
     if (parts[0] !== 'api') {
-      // 빌드된 화면(dist). 개발 중에는 vite가 화면을 맡는다
-      const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
-      if (file.split('/').some((p) => !safeName.test(p))) return json(res, 404, {})
-      return sendFile(res, join(DIST, file))
+      // 화면은 Next가 띄운다. 이 서버는 /api 와 /internal 만 맡는다
+      return json(res, 404, { error: '화면은 Next(pnpm dev 또는 pnpm start)가 띄웁니다.' })
     }
 
     const route = `${req.method} /${parts.slice(1, 2).join('/')}`
