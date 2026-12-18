@@ -124,9 +124,9 @@ export function TestDetail() {
                 {runs.map((r) => (
                   <tr key={r.id} className="group cursor-pointer border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/60" onClick={() => router.push(`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`)}>
                     <td className="px-5 py-3">
-                      <a href={`#/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`} className="text-ink transition-colors group-hover:text-sun" onClick={(e) => e.stopPropagation()}>
+                      <Link href={`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`} className="text-ink transition-colors group-hover:text-sun" onClick={(e) => e.stopPropagation()}>
                         {dateFmt.format(new Date(r.startedAt))}
-                      </a>
+                      </Link>
                       {r.batchId && <span className="ml-2 text-caption text-mute">전체 실행</span>}
                     </td>
                     <td className="px-4 py-3">

@@ -15,6 +15,7 @@ import { findExport, listExports, removeExport, saveExport } from './exports.ts'
 import { findSourceDir } from './sourceDir.ts'
 import { applyEvent, currentRun, DATA_DIR, isBusy, listRuns, readRun, RUNS_DIR, type Listener } from './runs.ts'
 import { checkTools, refreshPath } from './tools.ts'
+import { trusted } from './trust.ts'
 import { openPath, revealPath } from './winshell.ts'
 
 const PORT = Number(process.env.PORT) || 4317
@@ -54,17 +55,6 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
     if (body.length > 1_000_000) throw new Error('too large')
   }
   return JSON.parse(body)
-}
-
-/**
- * 다른 웹사이트가 이 PC의 서버를 쓰지 못하게 막는다(로그인된 Ego 프로필로 실행하고, 기록에 그 화면이 남기 때문).
- * 모든 요청은 Host가 이 PC 주소여야 하고(DNS 리바인딩 방지), POST는 JSON만 받으며 Origin도 이 PC 주소여야 한다.
- */
-const local = (h?: string) => !h || /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?$/.test(h)
-function trusted(req: IncomingMessage) {
-  if (!local(req.headers.host)) return false
-  if (req.method === 'GET') return true
-  return local(req.headers.origin) && (req.method !== 'POST' || !!req.headers['content-type']?.startsWith('application/json'))
 }
 
 /** 테스트 입력(제목·주소·단계) 검사. 문제가 없으면 정리된 값을 돌려준다 */

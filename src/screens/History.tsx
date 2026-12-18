@@ -94,14 +94,14 @@ export function History() {
               >
                 <td className="max-w-0 px-5 py-4">
                   {/* 키보드 사용자는 제목 링크로 연다 */}
-                  <a
-                    href={`#/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`}
+                  <Link
+                    href={`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`}
                     className="block truncate text-ink transition-colors duration-150 group-hover:text-sun"
                     title={r.title}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {r.title}
-                  </a>
+                  </Link>
                   <span className="mt-1 block truncate text-caption text-mute">
                     {projectName(r.projectId) && <span className="mr-2 text-ink-2">{projectName(r.projectId)}</span>}
                     <span className="font-mono">{r.url}</span>

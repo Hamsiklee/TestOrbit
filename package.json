@@ -5,9 +5,9 @@
   "type": "module",
   "packageManager": "pnpm@12.25.1",
   "scripts": {
-    "dev": "next dev -p 5180",
+    "dev": "next dev -H localhost -p 5180",
     "server": "node server/index.ts",
-    "start": "next start -p 5180",
+    "start": "next start -H localhost -p 5180",
     "build": "tsc -b && next build",
     "typecheck": "tsc -b",
     "lint": "oxlint",
