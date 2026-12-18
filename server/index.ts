@@ -1,4 +1,4 @@
-// TestOrbit 로컬 서버. 실행: npm run server (node가 TypeScript를 바로 실행한다)
+// TestOrbit 로컬 서버. 실행: pnpm server (node가 TypeScript를 바로 실행한다)
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'

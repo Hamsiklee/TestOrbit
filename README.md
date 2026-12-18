@@ -32,11 +32,11 @@
 
 ## 실행 방법
 
-Windows PowerShell에서는 `npm` 대신 `npm.cmd`를 씁니다.
+패키지 관리자는 pnpm입니다. Windows PowerShell에서 스크립트 실행이 막혀 있으면 `pnpm` 대신 `pnpm.cmd`를 씁니다.
 
 ```powershell
-npm.cmd install
-npm.cmd start
+pnpm install
+pnpm start
 ```
 
 http://localhost:4317 을 엽니다. (`start`는 화면을 빌드한 뒤 서버가 화면과 API를 함께 내보냅니다.)
@@ -44,18 +44,18 @@ http://localhost:4317 을 엽니다. (`start`는 화면을 빌드한 뒤 서버�
 화면을 고치면서 볼 때는 터미널 두 개를 씁니다.
 
 ```powershell
-npm.cmd run server   # 로컬 서버 (포트 4317)
-npm.cmd run dev      # 화면 개발 서버 http://localhost:5180 (/api 는 4317로 넘김)
+pnpm server   # 로컬 서버 (포트 4317)
+pnpm dev      # 화면 개발 서버 http://localhost:5180 (/api 는 4317로 넘김)
 ```
 
 그 밖의 명령:
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `npm.cmd run build` | 타입 검사(화면, 서버) 후 `dist/`에 빌드 |
-| `npm.cmd run typecheck` | 타입 검사만 |
-| `npm.cmd run lint` | oxlint로 코드 검사 |
-| `npm.cmd test` | 테스트 (재생 타이밍, 단계 실행기, 위험 단어 검사) |
+| `pnpm build` | 타입 검사(화면, 서버) 후 `dist/`에 빌드 |
+| `pnpm typecheck` | 타입 검사만 |
+| `pnpm lint` | oxlint로 코드 검사 |
+| `pnpm test` | 테스트 (재생 타이밍, 단계 실행기, 위험 단어 검사) |
 
 ## 데스크톱 앱 (Windows)
 

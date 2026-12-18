@@ -6,17 +6,18 @@ TestOrbit: you describe a web flow in Korean, Claude Code (`claude -p`) turns it
 
 ## Commands
 
-On Windows PowerShell use `npm.cmd`. `pnpm` installs `node_modules`, but `package-lock.json` is the official lockfile. After changing dependencies run `npm install --package-lock-only --ignore-scripts`, and never commit `pnpm-lock.yaml`.
+The package manager is pnpm (`packageManager` in `package.json`). `pnpm-lock.yaml` is the lockfile; commit it with dependency changes. Don't use npm or add `package-lock.json`. In Windows PowerShell, use `pnpm.cmd` if script execution is blocked.
 
 | Task | Command |
 | --- | --- |
-| Build the UI, then serve UI + API on :4317 | `npm start` |
-| Server only (Node runs the `.ts` files directly, no build step) | `npm run server` (`PORT=4319 node server/index.ts` for another port) |
-| UI dev server :5180 (proxies `/api` to :4317) | `npm run dev` |
-| Typecheck (UI and server projects) | `npm run typecheck` |
-| Lint (oxlint, should print no warnings) | `npm run lint` |
-| All tests | `npm test` |
-| One test file / one test | `npx vitest run server/exports.test.ts` / `npx vitest run -t "exportFileName"` |
+| Install dependencies | `pnpm install` |
+| Build the UI, then serve UI + API on :4317 | `pnpm start` |
+| Server only (Node runs the `.ts` files directly, no build step) | `pnpm server` (`PORT=4319 node server/index.ts` for another port) |
+| UI dev server :5180 (proxies `/api` to :4317) | `pnpm dev` |
+| Typecheck (UI and server projects) | `pnpm typecheck` |
+| Lint (oxlint, should print no warnings) | `pnpm lint` |
+| All tests | `pnpm test` |
+| One test file / one test | `pnpm vitest run server/exports.test.ts` / `pnpm vitest run -t "exportFileName"` |
 | Build the desktop installer (needs Rust) | `pnpm app:build` → `src-tauri/target/release/bundle/nsis/TestOrbit_<ver>_x64-setup.exe` |
 | Rust lint | `cd src-tauri && cargo clippy --release` |
 
