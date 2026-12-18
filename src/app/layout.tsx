@@ -29,7 +29,8 @@ const enterScript = "document.documentElement.classList.add('m-enter');setTimeou
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko" data-type="software">
+    // suppressHydrationWarning: 위 스크립트가 React보다 먼저 html에 m-enter 클래스를 붙이므로 html 속성 차이만 넘어간다
+    <html lang="ko" data-type="software" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: enterScript }} />
       </head>
