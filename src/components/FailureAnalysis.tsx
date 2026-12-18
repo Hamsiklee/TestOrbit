@@ -1,6 +1,6 @@
 // 실패한 실행의 "원인 찾기": 서버가 소스(로컬 폴더나 GitHub 저장소)를 읽고 낸 추정(종류·원인·고칠 곳·방법)을 보여 준다.
 import { useState } from 'react'
-import { Link } from 'react-router'
+import Link from 'next/link'
 import type { Project } from '../../shared/project.ts'
 import { api } from '../lib/api'
 import { githubHref, vscodeHref } from '../lib/editorLink'
@@ -33,7 +33,7 @@ export function FailureAnalysis({ run, source, onAnalyzed }: { run: RunDetail; s
       <p className="mt-6 border-t border-line pt-5 text-body text-mute">
         소스 폴더나 GitHub 저장소를 적으면 원인과 고칠 곳을 찾아 줍니다.{' '}
         {run.projectId && (
-          <Link to={`/app/projects/${run.projectId}`} className="text-ink underline underline-offset-4">
+          <Link href={`/app/projects/${run.projectId}`} className="text-ink underline underline-offset-4">
             프로젝트 설정
           </Link>
         )}

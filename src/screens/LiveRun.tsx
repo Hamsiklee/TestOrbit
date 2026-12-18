@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import { RunCrumb } from '../components/RunCrumb'
 import { RunView, StepProgress } from '../components/RunView'
 import { btn } from '../components/styles'
@@ -8,7 +9,7 @@ import type { Frame, RunDetail } from '../types'
 
 /** 실행 화면: 서버가 SSE로 보내는 진행 상황(run)과 화면 프레임(frame)을 받아 그린다 */
 export function LiveRun() {
-  const id = useParams().id ?? ''
+  const id = useParams<{ id: string }>().id ?? ''
   // key: 다른 실행으로 이동하면 상태를 처음부터 다시 받는다
   return <LiveRunStream key={id} id={id} />
 }
@@ -63,7 +64,7 @@ function LiveRunBody({ run }: { run: RunDetail }) {
         <div className="flex shrink-0 items-center gap-5 pt-1">
           <StepProgress steps={run.steps} t={t} />
           {done && (
-            <Link to={`/app/runs/${run.id}/result`} className={btn.primary}>
+            <Link href={`/app/runs/${run.id}/result`} className={btn.primary}>
               결과 보기
             </Link>
           )}
@@ -86,7 +87,7 @@ export function RunNotFound() {
   return (
     <div className="mt-16 flex flex-col items-center gap-4 text-center">
       <p className="text-body text-ink-2">이 실행 기록을 찾을 수 없습니다. 삭제되었거나 주소가 잘못되었습니다.</p>
-      <Link to="/app/history" className={btn.secondary}>
+      <Link href="/app/history" className={btn.secondary}>
         실행 기록으로 가기
       </Link>
     </div>

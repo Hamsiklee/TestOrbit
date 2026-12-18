@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, type ServerStatus } from '../lib/api'
+import { pageTitle } from '../lib/pageTitle'
+import { ServerStatusContext } from '../lib/serverStatus'
 import { useBatchNotify } from '../lib/useBatchNotify'
 import { Downloads } from './Downloads'
 import { ToolsCard } from './ToolsCard'
@@ -29,10 +32,9 @@ const nav = [
   { to: '/app/settings', label: '설정', icon: icons.settings, match: (p: string) => p.startsWith('/app/settings') },
 ]
 
-export function AppLayout() {
-  const { pathname } = useLocation()
-  const matches = useMatches()
-  const title = (matches.at(-1)?.handle as { title?: string } | undefined)?.title ?? ''
+export function AppLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  const title = pageTitle(pathname)
   const [status, setStatus] = useState<ServerStatus>(null)
   const refresh = useCallback(() => api<Exclude<ServerStatus, 'offline' | null>>('/status').then(setStatus, () => setStatus('offline')), [])
   useEffect(() => {
@@ -45,40 +47,36 @@ export function AppLayout() {
   return (
     <div className="relative flex h-screen min-w-[1000px] overflow-hidden">
       <aside className="relative z-10 flex w-[240px] shrink-0 flex-col border-r border-line bg-deck px-4 py-5">
-        <Link to="/" className="rounded-lg px-2 py-1 text-ink" aria-label="TestOrbit 소개 페이지로">
+        <Link href="/" className="rounded-lg px-2 py-1 text-ink" aria-label="TestOrbit 소개 페이지로">
           <Logo />
         </Link>
         <nav className="mt-8 flex flex-col gap-1" aria-label="주 메뉴">
           {nav.map((item) => {
             const active = item.match(pathname)
             return (
-              <NavLink
+              <Link
                 key={item.to}
-                to={item.to}
+                href={item.to}
                 aria-current={active ? 'page' : undefined}
                 className={`group flex h-10 items-center gap-3 rounded-xl border px-3 text-body font-medium transition-colors duration-150 ${
                   active ? 'border-line bg-raised-2 text-orbit' : 'border-transparent text-ink-2 hover:bg-raised hover:text-ink'
                 }`}
               >
-                {() => (
-                  <>
-                    <svg
-                      viewBox="0 0 20 20"
-                      className={`size-[18px] transition-colors duration-150 ${active ? 'text-orbit' : 'text-mute group-hover:text-ink-2'}`}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      {item.icon}
-                    </svg>
-                    {item.label}
-                    {active && <span className="ml-auto size-1.5 rounded-full bg-orbit" aria-hidden="true" />}
-                  </>
-                )}
-              </NavLink>
+                <svg
+                  viewBox="0 0 20 20"
+                  className={`size-[18px] transition-colors duration-150 ${active ? 'text-orbit' : 'text-mute group-hover:text-ink-2'}`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  {item.icon}
+                </svg>
+                {item.label}
+                {active && <span className="ml-auto size-1.5 rounded-full bg-orbit" aria-hidden="true" />}
+              </Link>
             )
           })}
         </nav>
@@ -100,12 +98,12 @@ export function AppLayout() {
         </header>
         {status === 'offline' && (
           <p role="alert" className="border-b border-fail/40 bg-fail/10 px-8 py-3 text-body text-ink">
-            로컬 서버에 연결하지 못했습니다. 터미널에서 <code className="font-mono text-meta">npm run server</code>를 실행한 뒤 이 화면을 새로 고치세요.
+            로컬 서버에 연결하지 못했습니다. 터미널에서 <code className="font-mono text-meta">pnpm server</code>를 실행한 뒤 이 화면을 새로 고치세요.
           </p>
         )}
         {status && status !== 'offline' && <ToolsCard tools={status.tools} onRecheck={recheck} />}
         <main className="min-h-0 flex-1 overflow-y-auto px-8 py-7">
-          <Outlet context={status} />
+          <ServerStatusContext value={status}>{children}</ServerStatusContext>
         </main>
       </div>
     </div>

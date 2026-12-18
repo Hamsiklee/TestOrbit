@@ -1,8 +1,11 @@
 // TestOrbit 소개 페이지. 주 시각물은 앱의 실제 실행 화면 컴포넌트(RunView)다.
-import { Link } from 'react-router'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { RunView, StepProgress } from '../components/RunView'
 import { Logo, Panel, ScaledFrame } from '../components/ui'
 import { VirtualScreen } from '../components/VirtualScreen'
+import { hashRoute } from '../lib/hashRoute'
 import { totalSec } from '../lib/timeline'
 import { usePlayback } from '../lib/usePlayback'
 import { demoRun, draftSteps, examplePrompt } from '../mocks/data'
@@ -19,17 +22,24 @@ const ctaSecondary =
   'inline-flex h-12 items-center justify-center rounded-full border border-line-strong px-7 text-[16px] text-ink transition-[background-color,transform] duration-200 hover:-translate-y-px hover:bg-raised active:translate-y-0 active:scale-[0.97]'
 
 export function Landing() {
+  const router = useRouter()
+  // 예전 해시 주소(#/app/...)로 들어오면 새 주소로 보낸다
+  useEffect(() => {
+    const to = hashRoute(location.hash)
+    if (to) router.replace(to)
+  }, [router])
+
   return (
     <div className="landing">
       <header className="lp-nav">
         <div className="wrap flex h-full items-center justify-between">
           <a href="#main" onClick={(e) => {
-              e.preventDefault() // 해시 라우터라 #main으로 주소를 바꾸지 않고 직접 포커스를 옮긴다
+              e.preventDefault() // 주소에 #main을 남기지 않고 직접 포커스를 옮긴다
               document.getElementById('main')?.focus()
             }} className="skip-link">
             본문으로 건너뛰기
           </a>
-          <Link to="/" className="rounded-lg text-ink" aria-label="TestOrbit 홈">
+          <Link href="/" className="rounded-lg text-ink" aria-label="TestOrbit 홈">
             <Logo />
           </Link>
           <nav className="flex items-center gap-2" aria-label="소개 페이지 메뉴">
@@ -39,7 +49,7 @@ export function Landing() {
             <button type="button" onClick={() => scrollToId('results')} className="lp-link hidden sm:inline-flex">
               결과 화면
             </button>
-            <Link to="/app" className="ml-2 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-void transition-transform duration-200 hover:-translate-y-px active:scale-[0.97]">
+            <Link href="/app" className="ml-2 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-void transition-transform duration-200 hover:-translate-y-px active:scale-[0.97]">
               시작하기
             </Link>
           </nav>
@@ -59,7 +69,7 @@ export function Landing() {
           <p className="mt-6 max-w-[46ch] text-[18px] leading-relaxed text-ink-2">
             URL과 확인할 내용을 적으면 바로 테스트 단계 초안이 나옵니다. 실행 전에 검토하고 고칠 수 있습니다.
           </p>
-          <Link to="/app" className={`${ctaPrimary} mt-10`}>
+          <Link href="/app" className={`${ctaPrimary} mt-10`}>
             시작하기
           </Link>
           <p className="mt-16 text-[13px] text-mute">TestOrbit, 2026. 이 페이지의 실행 화면은 예시입니다.</p>
@@ -88,7 +98,7 @@ function Hero() {
             확인하고 싶은 흐름을 한국어로 적으면 Claude가 테스트 단계를 만들고, Ego 브라우저가 실제 사이트에서 실행합니다. 실행 과정은 실시간 화면으로 보고 녹화로 남깁니다.
           </p>
           <div className="mt-7 flex flex-wrap gap-3 lg:mt-9">
-            <Link to="/app" className={ctaPrimary}>
+            <Link href="/app" className={ctaPrimary}>
               시작하기
             </Link>
             <button type="button" onClick={() => scrollToId('how')} className={ctaSecondary}>

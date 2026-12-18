@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Panel } from '../components/ui'
 import { toolItems } from '../lib/tools'
-import { api, useServerStatus, type Tools } from '../lib/api'
+import { api, type Tools } from '../lib/api'
+import { useServerStatus } from '../lib/serverStatus'
 
 export function Settings() {
   const status = useServerStatus()

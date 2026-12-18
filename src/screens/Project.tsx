@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import { batchChanges, type ProjectView, type TestSummary } from '../../shared/project.ts'
 import { CopyButton } from '../components/CopyButton'
 import { ProjectSettingsForm } from '../components/ProjectSettingsForm'
@@ -7,7 +8,8 @@ import { Crumb } from '../components/RunCrumb'
 import { DangerConfirm } from '../components/StepPreview'
 import { btn } from '../components/styles'
 import { Loading, Panel, StatusBadge } from '../components/ui'
-import { api, useServerStatus, type ApiError, type DangerItem } from '../lib/api'
+import { api, type ApiError, type DangerItem } from '../lib/api'
+import { useServerStatus } from '../lib/serverStatus'
 import { batchSummaryText } from '../lib/summary'
 import { BATCH_STARTED_EVENT } from '../lib/useBatchNotify'
 import { testState, type TestState } from '../lib/testState'
@@ -16,7 +18,7 @@ const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric'
 const DISMISSED_KEY = 'testorbit.dismissedBatch'
 
 export function Project() {
-  const pid = useParams().pid ?? ''
+  const pid = useParams<{ pid: string }>().pid ?? ''
   const status = useServerStatus()
   const [view, setView] = useState<ProjectView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -116,7 +118,7 @@ export function Project() {
               <button type="button" className={btn.secondary} onClick={() => setSettings((s) => !s)}>
                 프로젝트 설정
               </button>
-              <Link to={`/app/projects/${pid}/tests/new`} className={btn.secondary}>
+              <Link href={`/app/projects/${pid}/tests/new`} className={btn.secondary}>
                 테스트 추가
               </Link>
               <button type="button" className={btn.primary} disabled={!egoReady || view.tests.length === 0 || starting || !!runningId} onClick={() => runAll()}>
@@ -166,7 +168,7 @@ export function Project() {
             const state = testState(t, runningId)
             return (
               <li key={t.id} className="group flex items-center gap-1">
-                <Link to={`/app/projects/${pid}/tests/${t.id}`} className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:bg-raised/60 ${queued?.has(t.id) ? 'opacity-50' : ''}`}>
+                <Link href={`/app/projects/${pid}/tests/${t.id}`} className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:bg-raised/60 ${queued?.has(t.id) ? 'opacity-50' : ''}`}>
                   <span className="w-4 shrink-0 text-right text-caption text-mute tabular-nums">{i + 1}</span>
                   <TestDot state={state} />
                   <span className="min-w-0 flex-1">
@@ -202,7 +204,7 @@ export function Project() {
           })}
         </ol>
         {view.tests.length === 0 && <p className="px-3 py-6 text-center text-body text-mute">아직 테스트가 없습니다.</p>}
-        <Link to={`/app/projects/${pid}/tests/new`} className={`${btn.secondary} mt-3 h-9 w-full text-body`}>
+        <Link href={`/app/projects/${pid}/tests/new`} className={`${btn.secondary} mt-3 h-9 w-full text-body`}>
           테스트 추가
         </Link>
       </Panel>
@@ -257,7 +259,7 @@ function BatchSummary({ batch, projectName, tests, onDismiss }: { batch: NonNull
         <ul className="flex flex-wrap gap-1.5" aria-label="실패한 테스트">
           {failed.map((r) => (
             <li key={r.runId}>
-              <Link to={`/app/runs/${r.runId}/result`} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-fail/40 bg-panel px-2.5 text-meta text-fail transition-colors hover:bg-fail/10">
+              <Link href={`/app/runs/${r.runId}/result`} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-fail/40 bg-panel px-2.5 text-meta text-fail transition-colors hover:bg-fail/10">
                 {broken.includes(r) && <span className="font-semibold">새로 깨짐</span>}
                 {name(r.testId)}
               </Link>

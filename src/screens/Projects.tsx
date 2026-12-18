@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import type { ProjectView } from '../../shared/project.ts'
 import { btn, field } from '../components/styles'
 import { Loading, Panel } from '../components/ui'
@@ -11,7 +12,7 @@ import { sourcePayload, sourceValue } from '../lib/source'
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function Projects() {
-  const navigate = useNavigate()
+  const router = useRouter()
   const [projects, setProjects] = useState<ProjectView[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -35,7 +36,7 @@ export function Projects() {
     setSaving(true)
     try {
       const p = await api<{ id: string }>('/projects/example', {})
-      navigate(`/app/projects/${p.id}`)
+      router.push(`/app/projects/${p.id}`)
     } catch (e) {
       setError((e as Error).message)
       setSaving(false)
@@ -48,7 +49,7 @@ export function Projects() {
     setFormError(null)
     try {
       const p = await api<{ id: string }>('/projects', { name, url, ...sourcePayload(source) })
-      navigate(`/app/projects/${p.id}`)
+      router.push(`/app/projects/${p.id}`)
     } catch (err) {
       setFormError((err as Error).message)
       setSaving(false)
@@ -124,7 +125,7 @@ export function Projects() {
               .at(-1)
             return (
               <li key={p.id}>
-                <Link to={`/app/projects/${p.id}`} className="group block rounded-2xl">
+                <Link href={`/app/projects/${p.id}`} className="group block rounded-2xl">
                   <Panel className="p-5 transition-[border-color,translate] duration-200 group-hover:-translate-y-0.5 group-hover:border-line-strong">
                     <h2 className="truncate text-title font-semibold">{p.name}</h2>
                     <p className="mt-0.5 truncate font-mono text-caption text-mute">{p.url}</p>

@@ -1,20 +1,20 @@
 // 화면 위쪽 경로: 프로젝트 › 프로젝트명 › 테스트명
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import Link from 'next/link'
 import type { ProjectView } from '../../shared/project.ts'
 import { api } from '../lib/api'
 
 export function Crumb({ items }: { items: { to?: string; label: string }[] }) {
   return (
     <nav aria-label="현재 위치" className="flex min-w-0 items-center gap-1.5 text-meta text-mute">
-      <Link to="/app" className="shrink-0 transition-colors hover:text-ink">
+      <Link href="/app" className="shrink-0 transition-colors hover:text-ink">
         프로젝트
       </Link>
       {items.map((it) => (
         <span key={it.label} className="flex min-w-0 items-center gap-1.5">
           <span aria-hidden="true">›</span>
           {it.to ? (
-            <Link to={it.to} className="truncate transition-colors hover:text-ink">
+            <Link href={it.to} className="truncate transition-colors hover:text-ink">
               {it.label}
             </Link>
           ) : (

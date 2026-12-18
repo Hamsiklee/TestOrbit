@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { btn, field } from '../components/styles'
 import { Loading, Panel, StatusBadge } from '../components/ui'
 import { formatClock } from '../lib/timeline'
@@ -17,7 +18,7 @@ const filters: { id: Exclude<RunStatus, 'running'> | 'all'; label: string }[] = 
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function History() {
-  const navigate = useNavigate()
+  const router = useRouter()
   const [filter, setFilter] = useState<RunStatus | 'all'>('all')
   const [query, setQuery] = useState('')
   const [runs, setRuns] = useState<RunSummary[] | null>(null)
@@ -88,7 +89,7 @@ export function History() {
                 </tr>
               )}
               <tr
-                onClick={() => navigate(`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`)}
+                onClick={() => router.push(`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`)}
                 className="group cursor-pointer border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/60"
               >
                 <td className="max-w-0 px-5 py-4">
@@ -121,7 +122,7 @@ export function History() {
           <div className="flex flex-col items-center gap-4 px-5 py-14 text-center">
             <p className="text-body text-mute">{runs.length === 0 ? '아직 실행 기록이 없습니다. 새 테스트를 만들어 실행해 보세요.' : query.trim() ? '검색 결과가 없습니다.' : '이 조건에 맞는 실행 기록이 없습니다.'}</p>
             {runs.length === 0 && (
-              <Link to="/app/new" className={btn.secondary}>
+              <Link href="/app/new" className={btn.secondary}>
                 새 테스트 만들기
               </Link>
             )}

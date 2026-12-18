@@ -1,6 +1,4 @@
-import { useOutletContext } from 'react-router'
-
-// 로컬 서버(server/) 호출. 개발 중에는 vite가 /api 를 서버로 넘긴다.
+// 로컬 서버(server/) 호출. Next가 /api 를 서버로 넘긴다.
 
 /** 위험 단어가 든 테스트. 서버가 확인을 요구할 때 오류와 함께 보낸다 */
 export interface DangerItem {
@@ -43,5 +41,3 @@ export type ServerStatus =
   | 'offline'
   | null
 
-/** AppLayout이 가져온 서버 상태 (Ego 설치 여부 등) */
-export const useServerStatus = () => useOutletContext<ServerStatus>()

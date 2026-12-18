@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import Link from 'next/link'
+import { useRouter, useParams } from 'next/navigation'
 import type { ProjectView } from '../../shared/project.ts'
 import { Crumb } from '../components/RunCrumb'
 import { testState } from '../lib/testState'
 import { DangerConfirm, StepPreview } from '../components/StepPreview'
 import { btn } from '../components/styles'
 import { Loading, Panel, StatusBadge } from '../components/ui'
-import { api, useServerStatus } from '../lib/api'
+import { api } from '../lib/api'
+import { useServerStatus } from '../lib/serverStatus'
 import { formatClock } from '../lib/timeline'
 import { useRunTest } from '../lib/useRunTest'
 import type { RunSummary } from '../types'
@@ -15,8 +17,8 @@ import { TestBadge } from './Project'
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function TestDetail() {
-  const { pid = '', tid = '' } = useParams()
-  const navigate = useNavigate()
+  const { pid = '', tid = '' } = useParams<{ pid: string; tid: string }>()
+  const router = useRouter()
   const status = useServerStatus()
   const [view, setView] = useState<ProjectView | null>(null)
   const [runs, setRuns] = useState<RunSummary[] | null>(null)
@@ -32,7 +34,7 @@ export function TestDetail() {
   async function remove() {
     try {
       await api(`/projects/${pid}/tests/${tid}`, undefined, 'DELETE')
-      navigate(`/app/projects/${pid}`)
+      router.push(`/app/projects/${pid}`)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -45,7 +47,7 @@ export function TestDetail() {
     return (
       <div className="mt-16 flex flex-col items-center gap-4 text-center">
         <p className="text-body text-ink-2">이 테스트를 찾을 수 없습니다. 삭제되었거나 주소가 잘못되었습니다.</p>
-        <Link to={`/app/projects/${pid}`} className={btn.secondary}>
+        <Link href={`/app/projects/${pid}`} className={btn.secondary}>
           프로젝트로 가기
         </Link>
       </div>
@@ -70,7 +72,7 @@ export function TestDetail() {
           <button type="button" className="h-10 rounded-full px-3 text-body text-mute transition-colors hover:bg-raised hover:text-fail" onClick={() => setConfirmDelete(true)}>
             삭제
           </button>
-          <Link to={`/app/projects/${pid}/tests/${tid}/edit`} className={btn.secondary}>
+          <Link href={`/app/projects/${pid}/tests/${tid}/edit`} className={btn.secondary}>
             편집
           </Link>
           <button type="button" className={btn.primary} disabled={!egoReady || runner.starting || state === 'running'} onClick={() => runner.run()}>
@@ -120,7 +122,7 @@ export function TestDetail() {
               </thead>
               <tbody>
                 {runs.map((r) => (
-                  <tr key={r.id} className="group cursor-pointer border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/60" onClick={() => navigate(`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`)}>
+                  <tr key={r.id} className="group cursor-pointer border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/60" onClick={() => router.push(`/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`)}>
                     <td className="px-5 py-3">
                       <a href={`#/app/runs/${r.id}/${r.status === 'running' ? 'live' : 'result'}`} className="text-ink transition-colors group-hover:text-sun" onClick={(e) => e.stopPropagation()}>
                         {dateFmt.format(new Date(r.startedAt))}

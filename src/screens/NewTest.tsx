@@ -1,6 +1,6 @@
 // 테스트 만들기·편집. 프로젝트 안에서 열리며, 저장하면 그 프로젝트의 궤도에 행성이 생긴다.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useBlocker, useNavigate, useParams } from 'react-router'
+import { useRouter, useParams } from 'next/navigation'
 import type { ProjectView, TestCase } from '../../shared/project.ts'
 import { isHttpUrl, newStepId, stepError, type Step } from '../../shared/steps.ts'
 import { Crumb } from '../components/RunCrumb'
@@ -13,7 +13,7 @@ import { examplePrompt } from '../mocks/data'
 
 
 export function NewTest() {
-  const { pid = '', tid } = useParams()
+  const { pid = '', tid } = useParams<{ pid: string; tid?: string }>()
   const [project, setProject] = useState<ProjectView | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -28,7 +28,7 @@ export function NewTest() {
 }
 
 function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) {
-  const navigate = useNavigate()
+  const router = useRouter()
   const [name, setName] = useState(test?.title ?? '')
   const [url, setUrl] = useState(test?.url ?? project.url)
   const [prompt, setPrompt] = useState('')
@@ -46,12 +46,6 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
   const [initial] = useState(() => JSON.stringify([name, url, '', steps]))
   const justSaved = useRef(false)
   const dirty = !saving && JSON.stringify([name, url, prompt, steps]) !== initial
-  const blocker = useBlocker(() => dirty && !justSaved.current)
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return
-    if (confirm('저장하지 않은 내용이 있습니다. 나갈까요?')) blocker.proceed()
-    else blocker.reset()
-  }, [blocker])
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -134,7 +128,7 @@ function TestForm({ project, test }: { project: ProjectView; test?: TestCase }) 
     try {
       const saved = await api<TestCase>(test ? `/projects/${project.id}/tests/${test.id}` : `/projects/${project.id}/tests`, { title, url, steps })
       justSaved.current = true
-      navigate(`/app/projects/${project.id}/tests/${saved.id}`)
+      router.push(`/app/projects/${project.id}/tests/${saved.id}`)
     } catch (err) {
       setNotice((err as Error).message)
       setSaving(false)

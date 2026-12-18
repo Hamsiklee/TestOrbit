@@ -33,3 +33,7 @@ data/
 src-tauri/target/
 src-tauri/gen/
 src-tauri/bin/
+
+# Next.js 빌드 결과물과 자동 생성 타입 파일
+/.next/
+next-env.d.ts

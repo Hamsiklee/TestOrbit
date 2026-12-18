@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { useParams } from 'react-router'
+import { useParams } from 'next/navigation'
 import type { ProjectView } from '../../shared/project.ts'
 import { CopyButton } from '../components/CopyButton'
 import { FailureAnalysis } from '../components/FailureAnalysis'
@@ -20,7 +20,7 @@ import type { ExportItem, RunDetail } from '../types'
 import { RunNotFound } from './LiveRun'
 
 export function Result() {
-  const id = useParams().id ?? ''
+  const id = useParams<{ id: string }>().id ?? ''
   const [run, setRun] = useState<RunDetail | null | 'missing'>(null)
   useEffect(() => {
     api<RunDetail>(`/runs/${id}`).then(setRun, () => setRun('missing'))
